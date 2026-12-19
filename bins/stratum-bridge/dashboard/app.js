@@ -119,6 +119,7 @@ function showFork(summary) {
   title.style.fontSize = "1.02rem";
   title.style.letterSpacing = "0.01em";
   title.style.color = "var(--text)";
+  byId("brand-icon").style.borderRadius = "8px";
   byId("fork-note").style.marginBottom = "1.25rem";
   const version = summary.fork_version ? ` ${summary.fork_version}` : "";
   const upstream = summary.version ? ` (built on tenrai-stratum-bridge ${summary.version})` : "";

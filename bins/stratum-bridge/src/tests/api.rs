@@ -93,6 +93,11 @@ async fn the_dashboard_is_a_static_page_with_a_strict_policy() {
         "/tenrai-logo-white.png",
         "/tenrai-logo-technologies-white.png",
         "/favicon.ico",
+        "/fkfc-icon-32.png",
+        "/fkfc-icon-64.png",
+        "/fkfc-icon-180.png",
+        "/fkfc-icon-192.png",
+        "/fkfc-icon-512.png",
         "/manifest.webmanifest",
         "/tenrai-icon-192.png",
         "/tenrai-icon-512.png",
@@ -113,6 +118,7 @@ fn the_dashboard_says_it_is_a_fork_and_does_not_wear_tenrais_logo() {
     assert!(page.contains("Not affiliated with Tenrai Technologies"));
     assert!(!page.contains("tenrai-logo") && !page.contains("&copy;"));
     assert!(!DASHBOARD.manifest.contains("tenrai-icon"));
+    assert!(!page.contains("favicon.ico") && page.contains("/fkfc-icon-32.png"));
 }
 
 #[tokio::test]

@@ -76,7 +76,48 @@ fn router(state: ApiState, dashboard: bool) -> Router {
         .route("/v1/blocks", get(blocks))
         .route("/v1/history", get(history))
         .with_state(state);
+    let routes = if dashboard {
+        FORK_ICONS.iter().fold(routes, |routes, (path, bytes)| {
+            routes.route(path, get(move || icon(bytes)))
+        })
+    } else {
+        routes
+    };
     tenrai_mining::api::finish(routes, dashboard.then_some(DASHBOARD))
+}
+
+/// The fork's own icons: the page, its tab and its home-screen entry show these, not Tenrai's.
+const FORK_ICONS: [(&str, &[u8]); 5] = [
+    (
+        "/fkfc-icon-32.png",
+        include_bytes!("../dashboard/icons/fkfc-icon-32.png"),
+    ),
+    (
+        "/fkfc-icon-64.png",
+        include_bytes!("../dashboard/icons/fkfc-icon-64.png"),
+    ),
+    (
+        "/fkfc-icon-180.png",
+        include_bytes!("../dashboard/icons/fkfc-icon-180.png"),
+    ),
+    (
+        "/fkfc-icon-192.png",
+        include_bytes!("../dashboard/icons/fkfc-icon-192.png"),
+    ),
+    (
+        "/fkfc-icon-512.png",
+        include_bytes!("../dashboard/icons/fkfc-icon-512.png"),
+    ),
+];
+
+async fn icon(bytes: &'static [u8]) -> impl axum::response::IntoResponse {
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "image/png"),
+            (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        bytes,
+    )
 }
 
 async fn summary(State(state): State<ApiState>) -> Json<Overview> {
