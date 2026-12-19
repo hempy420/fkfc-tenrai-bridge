@@ -32,6 +32,10 @@ protocols and the node contract are upstream's.
 
 ### Changed
 
+- The dashboard says on every page that this is an independent fork, not made
+  or endorsed by Tenrai Technologies, and no longer shows Tenrai's logos or
+  copyright line. `/v1/stats` has `fork_version` next to `version` (the
+  upstream release).
 - The program is `fkfc-tenrai-bridge`, its settings file
   `fkfc-tenrai-bridge.json`, and the certificate it creates
   `fkfc-tenrai-bridge.crt` and `.key`.

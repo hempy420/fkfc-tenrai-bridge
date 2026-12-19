@@ -4,6 +4,7 @@ use crate::stats::{BlockCounts, BridgeInfo, ProtocolView, ShareCounts};
 fn summary() -> Summary {
     Summary {
         version: "0.1.0",
+        fork_version: "0.1.0",
         network: "development".into(),
         chain_id: "ab".repeat(48),
         uptime_seconds: 60,

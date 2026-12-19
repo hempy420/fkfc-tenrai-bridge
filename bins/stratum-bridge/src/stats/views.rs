@@ -11,7 +11,10 @@ use tenrai_mining::stratum::Protocol;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Summary {
+    /// The upstream release the fork is built on.
     pub(crate) version: &'static str,
+    /// The fork's own version.
+    pub(crate) fork_version: &'static str,
     pub(crate) network: String,
     pub(crate) chain_id: String,
     pub(crate) uptime_seconds: u64,
@@ -95,6 +98,7 @@ impl Stats {
             .filter(|worker| worker.connections > 0);
         Summary {
             version: env!("CARGO_PKG_VERSION"),
+            fork_version: crate::FORK_VERSION,
             network: self.info.network.clone(),
             chain_id: self.info.chain_id.clone(),
             uptime_seconds: self.started.elapsed().as_secs(),

@@ -105,6 +105,16 @@ async fn the_dashboard_is_a_static_page_with_a_strict_policy() {
     assert!(!DASHBOARD.page.contains("<script>") && !DASHBOARD.page.contains("style="));
 }
 
+#[test]
+fn the_dashboard_says_it_is_a_fork_and_does_not_wear_tenrais_logo() {
+    let page = DASHBOARD.page;
+    assert!(page.contains("independent fork"));
+    assert!(page.contains("not made, run or endorsed by Tenrai Technologies"));
+    assert!(page.contains("Not affiliated with Tenrai Technologies"));
+    assert!(!page.contains("tenrai-logo") && !page.contains("&copy;"));
+    assert!(!DASHBOARD.manifest.contains("tenrai-icon"));
+}
+
 #[tokio::test]
 async fn without_the_dashboard_only_statistics_are_served() {
     let app = router(state(), false);

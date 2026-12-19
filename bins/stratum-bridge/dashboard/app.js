@@ -70,6 +70,7 @@ async function refresh(target, run) {
     const summary = await load("/v1/stats");
     if (run !== generation) return;
     showSummary(summary);
+    showFork(summary);
     if (target.page === "home") await showHome(summary);
     if (target.page === "miner") await showMiner(target.address);
     if (target.page === "connect") showConnect(summary.stratum);
@@ -110,6 +111,19 @@ function connections(summary) {
   if (!summary.protocols.some((entry) => entry.protocol === "v2")) return total;
   const split = summary.protocols.map((entry) => `${entry.protocol.toUpperCase()} ${count(entry.connections)}`);
   return `${total} (${split.join(", ")})`;
+}
+
+// Says on every page which program this is: a fork, with its own version and the upstream one.
+function showFork(summary) {
+  const title = byId("brand-title");
+  title.style.fontSize = "1.02rem";
+  title.style.letterSpacing = "0.01em";
+  title.style.color = "var(--text)";
+  byId("fork-note").style.marginBottom = "1.25rem";
+  const version = summary.fork_version ? ` ${summary.fork_version}` : "";
+  const upstream = summary.version ? ` (built on tenrai-stratum-bridge ${summary.version})` : "";
+  byId("fork-version").textContent = version;
+  byId("foot-version").textContent = `${version}${upstream}`;
 }
 
 async function showHome(summary) {
@@ -297,7 +311,7 @@ function showConnect(info) {
   );
   const address = remembered() || "<address>";
   const native = urls.find((_, index) => !info.listeners[index].web) ?? "";
-  byId("command").textContent = `tenrai-miner -a ${address} --stratum ${native} -w rig1`;
+  byId("command").textContent = `pool ${native}   user ${address}.rig1   password x`;
   if (!byId("command-copy").firstChild) byId("command-copy").append(copyButton(() => byId("command").textContent));
 }
 

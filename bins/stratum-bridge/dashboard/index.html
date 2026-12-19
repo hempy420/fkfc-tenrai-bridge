@@ -4,15 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FKFC Tenrai Bridge</title>
-    <meta name="description" content="Dashboard of a Tenrai stratum bridge: connected workers, shares, hash rate and the blocks it passed to the node." />
+    <meta name="description" content="Dashboard of fkfc-tenrai-bridge, an independent fork of the Tenrai stratum bridge: connected workers, shares, hash rate and the blocks it passed to the node." />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Tenrai Technologies" />
+    <meta property="og:site_name" content="FKFC Tenrai Bridge (independent fork)" />
     <meta property="og:title" content="FKFC Tenrai Bridge" />
-    <meta property="og:description" content="Dashboard of a Tenrai stratum bridge: connected workers, shares, hash rate and the blocks it passed to the node." />
+    <meta property="og:description" content="Dashboard of fkfc-tenrai-bridge, an independent fork of the Tenrai stratum bridge: connected workers, shares, hash rate and the blocks it passed to the node." />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" href="/tenrai-apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/dashboard.css" />
@@ -24,7 +23,7 @@
   <body>
     <header class="appbar">
       <div class="wrap appbar__in">
-        <a class="brand" href="#/" aria-label="Bridge overview"><img class="brand__logo" src="/tenrai-logo-white.png" alt="Tenrai" width="960" height="224" /><span class="brand__name">Stratum bridge</span></a>
+        <a class="brand" href="#/" aria-label="Bridge overview"><strong id="brand-title">FKFC Tenrai Bridge</strong><span class="brand__name">independent fork</span></a>
         <div class="search" role="search">
           <form id="search" novalidate>
             <label class="visually-hidden" for="address">Mining address</label>
@@ -51,6 +50,11 @@
     </header>
 
     <main class="wrap">
+      <p class="notice" id="fork-note">
+        <strong>This is fkfc-tenrai-bridge<span id="fork-version"></span>, an independent fork of Tenrai's stratum bridge.</strong>
+        It adds plain stratum for rigs on your own network, backup nodes, remembered share difficulty and an optional developer fee.
+        It is not made, run or endorsed by Tenrai Technologies; this dashboard is adapted from theirs.
+      </p>
       <div class="page" id="page-home">
         <section class="metrics" aria-label="Summary">
           <article class="card">
@@ -221,16 +225,15 @@
 
     <footer class="site-foot">
       <div class="wrap site-foot__in">
-        <img class="site-foot__logo" src="/tenrai-logo-technologies-white.png" alt="Tenrai Technologies" width="960" height="224" />
-        <nav class="site-foot__links" aria-label="Tenrai">
+        <nav class="site-foot__links" aria-label="Official Tenrai sites">
+          <span class="muted">Official Tenrai sites:</span>
           <a href="https://tenrai-technologies.org/">Website</a>
           <a href="https://wallet.tenrai-technologies.org/">Wallet</a>
           <a href="https://explorer.tenrai-technologies.org/">Explorer</a>
-          <a href="https://api.tenrai-technologies.org/">API</a>
           <a href="https://docs.tenrai-technologies.org/">Docs</a>
           <a href="https://github.com/Tenrai-Technologies-Official">GitHub</a>
         </nav>
-        <p class="site-foot__copy">&copy; <a href="https://tenrai-technologies.org/">Tenrai Technologies</a></p>
+        <p class="site-foot__copy">fkfc-tenrai-bridge<span id="foot-version"></span>, a fork of tenrai-stratum-bridge (Apache-2.0). Not affiliated with Tenrai Technologies.</p>
       </div>
     </footer>
   </body>
