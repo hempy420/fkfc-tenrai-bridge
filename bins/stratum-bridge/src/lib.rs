@@ -124,18 +124,24 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
         .sync()
         .await
         .context("the node did not say whether it is synced")?;
-    if !sync.synced {
-        bail!(
-            "the node is not synced yet ({}); miners get work once it is",
-            tenrai_mining::node::sync_progress(&sync)
-        );
+    let progress = tenrai_mining::node::sync_progress(&sync);
+    if sync.synced {
+        println!("Synced, {} peers", sync.peers);
     }
-    println!("Synced, {} peers", sync.peers);
     let payout = tenrai_primitives::Address::new(tenrai_traidag::RewardLock::key_mldsa65([0; 40])?);
-    let template = tokio::time::timeout(PATIENCE, node.mining_template(&chain, &payout, ""))
-        .await
-        .map_err(|_| anyhow::anyhow!("the node gave no template in 10 s"))?
-        .context("the node gave no template")?;
+    // A node that is not synced hands out work only when it was started to, as a lone test node.
+    let template = tokio::time::timeout(PATIENCE, node.mining_template(&chain, &payout, "")).await;
+    let template = match template {
+        Ok(Ok(template)) => template,
+        _ if !sync.synced => {
+            bail!("the node is not synced yet ({progress}); miners get work once it is")
+        }
+        Ok(Err(error)) => return Err(error).context("the node gave no template"),
+        Err(_) => bail!("the node gave no template in 10 s"),
+    };
+    if !sync.synced {
+        println!("Not synced ({progress}), but the node hands out work all the same");
+    }
     println!(
         "Template OK: registration height {}, network difficulty {}",
         template.registration_height(),
