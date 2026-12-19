@@ -129,7 +129,34 @@ fn blocks_the_miner_finds_during_the_turn_are_counted_as_the_miners() {
 }
 
 #[test]
+fn the_test_rate_is_refused_on_mainnet() {
+    assert!(DevFee::for_test(DEVELOPER, AddressNetwork::Mainnet, 5_000).is_err());
+    let fee = DevFee::for_test(DEVELOPER, AddressNetwork::Development, 5_000).unwrap();
+    // Half: the miner's block, then the developer's, in turn.
+    assert_eq!(mine(&fee, MINER, 6), 3);
+    assert!(
+        !DevFee::for_test(DEVELOPER, AddressNetwork::Development, 5_000)
+            .unwrap()
+            .take_turn(MINER)
+    );
+}
+
+#[test]
 fn the_developer_address_pays_itself_no_fee() {
     let fee = fee(500);
     assert_eq!(mine(&fee, DEVELOPER, 1_000), 0);
+}
+
+#[test]
+fn the_mainnet_fee_address_is_a_mining_address_of_mainnet() {
+    let fee = DevFee::for_network(AddressNetwork::Mainnet, DEFAULT_BASIS_POINTS)
+        .unwrap()
+        .expect("mainnet has a fee address");
+    assert_eq!(fee.address(), DEV_FEE_ADDRESS_MAINNET);
+    assert_eq!(fee.every(), 200);
+    assert!(
+        DevFee::for_network(AddressNetwork::Development, DEFAULT_BASIS_POINTS)
+            .unwrap()
+            .is_none()
+    );
 }

@@ -1,3 +1,12 @@
+# fkfc-tenrai-bridge (a fork of Tenrai)
+
+**This repository is a fork of [Tenrai](https://github.com/Tenrai-Technologies-Official/tenrai)
+made for one thing: [fkfc-tenrai-bridge](bins/stratum-bridge/README.md), a Stratum bridge for
+solo mining Tenrai with a farm of rigs.** The node, wallet, miner and consensus code are
+upstream's, unchanged; only `bins/stratum-bridge` differs (and one end-to-end test of it in
+`bins/miner/tests`). It is not made or endorsed by Tenrai Technologies. Upstream's own README
+follows.
+
 # Tenrai
 
 This workspace contains the Tenrai node, CLI wallet, miner and Stratum bridge.
@@ -56,7 +65,7 @@ docker compose logs -f tenraid
 
 Compose configuration is documented for the
 [node](bins/tenraid/README.md#docker), [validator](bins/tenraid/README.md#docker-validator),
-[Stratum bridge](bins/stratum-bridge/README.md#docker) and
+[Stratum bridge](bins/stratum-bridge/UPSTREAM-README.md#docker) and
 [wallet daemon](bins/wallet/README.md#docker-daemon).
 
 ## Development node
@@ -89,7 +98,7 @@ Use a dedicated node data directory for each network.
 | `tenraid` | [Node commands and configuration](bins/tenraid/README.md), [Linux installation](docs/operations/linux-servers.md), [networking and client events](docs/operations/networking-readiness.md) |
 | `tenrai-wallet` | [Wallet and daemon](bins/wallet/README.md) |
 | `tenrai-miner` | [Mining and devices](bins/miner/README.md) |
-| `tenrai-stratum-bridge` | [Bridge configuration](bins/stratum-bridge/README.md) |
+| `fkfc-tenrai-bridge` | [The fork's bridge](bins/stratum-bridge/README.md), [upstream options](bins/stratum-bridge/UPSTREAM-README.md) |
 | Protocol | [Specifications](protocol/), [capacity](protocol/traidag-capacity-v1.md), [upgrades](protocol/traidag-upgrades-v1.md) |
 | TSP-2 | [Private payments](protocol/tsp2-zk-v1.md), [Q1 construction](docs/tsp2/zk-protocol-spec.md), [parameters](docs/tsp2/security-parameters.md) |
 | Release | [Signing](docs/runbooks/release-signing.md), [qualification suites](docs/runbooks/mainnet-production-ci.md) |

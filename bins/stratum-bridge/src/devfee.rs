@@ -21,7 +21,8 @@ use tenrai_primitives::{Address, AddressNetwork, AuthProfile};
 use tenrai_traidag::RewardLock;
 
 /// Where the fee goes on mainnet. Other networks have no fee.
-pub const DEV_FEE_ADDRESS_MAINNET: &str = "";
+pub const DEV_FEE_ADDRESS_MAINNET: &str =
+    "trai1qyq7wk9wu00e4dd5gs5eska6xxu8grma9vw8uwprz0ud4the4f5z8c5hkl55l49w62pstvqqwm";
 /// 0.5 %.
 pub const DEFAULT_BASIS_POINTS: u32 = 50;
 /// The setting takes 0 to 5 %.
@@ -29,8 +30,6 @@ pub const MAX_BASIS_POINTS: u32 = 500;
 const FULL: u64 = 10_000;
 /// One ledger per payout address; an address past this many pays no fee.
 const MAX_LEDGERS: usize = 65_536;
-/// Lets a test or a development chain name an address; ignored on mainnet.
-const TEST_ADDRESS_VARIABLE: &str = "FKFC_TENRAI_DEV_FEE_TEST_ADDRESS";
 
 pub(crate) struct DevFee {
     payout: RewardLock,
@@ -92,13 +91,25 @@ impl DevFee {
             return Ok(None);
         }
         let address = match network {
-            AddressNetwork::Mainnet => DEV_FEE_ADDRESS_MAINNET.to_owned(),
-            _ => std::env::var(TEST_ADDRESS_VARIABLE).unwrap_or_default(),
+            AddressNetwork::Mainnet => DEV_FEE_ADDRESS_MAINNET,
+            _ => "",
         };
         if address.is_empty() {
             return Ok(None);
         }
-        Self::new(&address, network, basis_points).map(Some)
+        Self::new(address, network, basis_points).map(Some)
+    }
+
+    /// For end-to-end tests on a development chain: any address and any share below the whole.
+    pub(crate) fn for_test(
+        address: &str,
+        network: AddressNetwork,
+        basis_points: u32,
+    ) -> Result<Self> {
+        if network == AddressNetwork::Mainnet {
+            bail!("the test developer fee is not for mainnet");
+        }
+        Self::with_rate(address, network, basis_points.clamp(1, 9_999))
     }
 
     pub(crate) fn new(address: &str, network: AddressNetwork, basis_points: u32) -> Result<Self> {
@@ -108,6 +119,10 @@ impl DevFee {
                 MAX_BASIS_POINTS / 100
             );
         }
+        Self::with_rate(address, network, basis_points)
+    }
+
+    fn with_rate(address: &str, network: AddressNetwork, basis_points: u32) -> Result<Self> {
         let Some(payout) = Address::parse_for_network(address, network)
             .ok()
             .filter(|payout| payout.lock().auth_profile() != AuthProfile::NativeV1)

@@ -137,7 +137,7 @@ where
         };
         let mut payout = miner.payout;
         if let Some(fee) = &self.bridge.devfee {
-            if !self.fee_turn && fee.take_turn(&miner.address) {
+            if self.takes_fee_work && !self.fee_turn && fee.take_turn(&miner.address) {
                 self.fee_turn = true;
                 tracing::debug!("{} mines its next block for the developer fee", miner.label);
             }

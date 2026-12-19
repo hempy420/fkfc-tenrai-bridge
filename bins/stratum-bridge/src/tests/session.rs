@@ -6,12 +6,37 @@ const ADDRESS: &str =
 #[test]
 fn a_password_field_can_carry_a_fixed_difficulty() {
     let fixed = |value| Some(ShareDifficulty::from_u64(value));
-    assert_eq!(split_password("secret"), ("secret", None));
-    assert_eq!(split_password(""), ("", None));
-    assert_eq!(split_password("d=65536"), ("", fixed(65_536)));
-    assert_eq!(split_password("sec,ret,d=1000"), ("sec,ret", fixed(1_000)));
-    assert_eq!(split_password("x,d=abc"), ("x,d=abc", None));
-    assert_eq!(split_password("d=0.5"), ("d=0.5", None));
+    let only = |difficulty: Option<ShareDifficulty>| PasswordOptions {
+        difficulty,
+        dev_fee: false,
+    };
+    let with_fee = |difficulty: Option<ShareDifficulty>| PasswordOptions {
+        difficulty,
+        dev_fee: true,
+    };
+    assert_eq!(split_password("secret"), ("secret", only(None)));
+    assert_eq!(split_password(""), ("", only(None)));
+    assert_eq!(split_password("d=65536"), ("", only(fixed(65_536))));
+    assert_eq!(
+        split_password("sec,ret,d=1000"),
+        ("sec,ret", only(fixed(1_000)))
+    );
+    assert_eq!(split_password("x,d=abc"), ("x,d=abc", only(None)));
+    assert_eq!(split_password("d=0.5"), ("d=0.5", only(None)));
+    // A miner agrees to developer-fee work with `devfee`, before or after the difficulty.
+    assert_eq!(split_password("devfee"), ("", with_fee(None)));
+    assert_eq!(split_password("x,devfee"), ("x", with_fee(None)));
+    assert_eq!(
+        split_password("x,devfee,d=1000"),
+        ("x", with_fee(fixed(1_000)))
+    );
+    assert_eq!(
+        split_password("d=1000,devfee"),
+        ("", with_fee(fixed(1_000)))
+    );
+    // Only as an option of its own, and only once.
+    assert_eq!(split_password("nodevfee"), ("nodevfee", only(None)));
+    assert_eq!(split_password("devfee,devfee"), ("devfee", with_fee(None)));
 }
 
 #[test]

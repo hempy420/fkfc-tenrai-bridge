@@ -418,11 +418,14 @@ async fn submit(
             SubmissionDecision::Terminal(answer) => return CandidateSubmission::Submitted(answer),
             SubmissionDecision::Retry(error) => {
                 // The node in use did not answer: the block is offered to the other nodes before
-                // the next try.
+                // the next try. Only a yes counts from them: a backup that is behind would call a
+                // good block stale, and the node in use may still take it on the next try.
                 for other in nodes.others() {
-                    if let Ok(answer) = other.submit(header, body).await {
+                    if let Ok(answer @ (Submission::Accepted | Submission::Known)) =
+                        other.submit(header, body).await
+                    {
                         tracing::info!(
-                            "node {} did not take a block ({error}); node {} answered",
+                            "node {} did not answer for a block ({error}); node {} took it",
                             name(nodes.current()),
                             name(other)
                         );

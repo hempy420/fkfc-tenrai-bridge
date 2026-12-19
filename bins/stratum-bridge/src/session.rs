@@ -70,6 +70,9 @@ struct Session<'a, S> {
     proven: bool,
     /// This session's jobs pay the developer address until it finds one block (see `devfee`).
     fee_turn: bool,
+    /// The miner agreed to developer-fee work with the `devfee` password option. A miner that
+    /// did not would refuse work that pays another address than its own, so it gets none.
+    takes_fee_work: bool,
     ended: Option<String>,
 }
 
@@ -261,6 +264,7 @@ where
             judge: ShareJudge::default(),
             proven: false,
             fee_turn: false,
+            takes_fee_work: false,
             ended: None,
         }
     }
@@ -373,7 +377,11 @@ where
                 .send(ServerMessage::reject(id, RejectReason::Unauthorized))
                 .await;
         }
-        let (password, difficulty) = split_password(password);
+        let (password, options) = split_password(password);
+        let PasswordOptions {
+            difficulty,
+            dev_fee,
+        } = options;
         if !self.bridge.password_matches(password) {
             tracing::warn!("{} sent a wrong password", self.peer);
             self.strike("sent a wrong password");
@@ -407,6 +415,7 @@ where
             self.vardiff.fix(difficulty);
         }
         let miner = Miner::new(payout.lock(), address, worker);
+        self.takes_fee_work = dev_fee;
         if difficulty.is_none()
             && let Some(known) = self.bridge.recall(&miner.login)
         {
@@ -515,17 +524,42 @@ fn session_timeout_reason(authenticated: bool) -> &'static str {
     }
 }
 
-/// `secret`, `d=65536` or `secret,d=65536`: an optional fixed share difficulty after the password.
-fn split_password(field: &str) -> (&str, Option<ShareDifficulty>) {
-    let (password, option) = field.rsplit_once(',').unwrap_or(("", field));
-    match option
-        .strip_prefix("d=")
-        .and_then(|value| value.parse::<ShareDifficulty>().ok())
-    {
-        Some(difficulty) => (password, Some(difficulty)),
-        None => (field, None),
+/// What a miner may ask for after the password.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct PasswordOptions {
+    /// `d=<n>`: a fixed share difficulty.
+    difficulty: Option<ShareDifficulty>,
+    /// `devfee`: the miner takes developer-fee work, which pays another address than its own.
+    dev_fee: bool,
+}
+
+/// `secret`, `d=65536`, `secret,d=65536` or `secret,devfee,d=65536`: options follow the password,
+/// each after a comma, in any order.
+fn split_password(field: &str) -> (&str, PasswordOptions) {
+    let mut options = PasswordOptions::default();
+    let mut password = field;
+    loop {
+        let (rest, option) = password.rsplit_once(',').unwrap_or(("", password));
+        if option == DEV_FEE_OPTION && !options.dev_fee {
+            options.dev_fee = true;
+        } else if let Some(difficulty) = option
+            .strip_prefix("d=")
+            .and_then(|value| value.parse::<ShareDifficulty>().ok())
+            .filter(|_| options.difficulty.is_none())
+        {
+            options.difficulty = Some(difficulty);
+        } else {
+            return (password, options);
+        }
+        password = rest;
+        if password.is_empty() {
+            return (password, options);
+        }
     }
 }
+
+/// The password option by which a miner agrees to developer-fee work.
+const DEV_FEE_OPTION: &str = "devfee";
 
 enum Screened {
     Junk(String),

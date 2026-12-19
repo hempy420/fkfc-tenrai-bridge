@@ -1,1 +1,4 @@
 Copyright 2026 Tenrai Technologies
+
+fkfc-tenrai-bridge (bins/stratum-bridge) is a modified version of tenrai-stratum-bridge.
+Its changes are listed in bins/stratum-bridge/CHANGELOG.md.

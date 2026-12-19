@@ -502,3 +502,172 @@ async fn an_allow_list_turns_other_addresses_away() {
         .await;
     assert!(client.closed().await);
 }
+
+fn developer_address() -> String {
+    tenrai_primitives::Address::new(
+        tenrai_traidag::RewardLock::key_mldsa65([7; 40]).expect("a mining lock"),
+    )
+    .to_text(tenrai_primitives::AddressNetwork::Development)
+}
+
+/// Tenrai's miner refuses work that pays another address than its own. So fee work goes only to
+/// a miner that agreed to it with the `devfee` password option: a miner that did not keeps mining
+/// for itself, even at the test rate of every other block.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_miner_that_did_not_agree_to_the_developer_fee_gets_no_fee_work() {
+    let node = Node::start("bridge-dev-fee").await;
+    let developer = developer_address();
+    assert_ne!(developer, ADDRESS);
+    let listen = free_address().to_string();
+    let args = [
+        "fkfc-tenrai-bridge",
+        "--node",
+        &node.mining_url,
+        "--listen",
+        &listen,
+        "--tenq-mode",
+        "light",
+        "--no-api",
+    ];
+    let config = BridgeConfig::from_cli(&Cli::try_parse_from(args).unwrap())
+        .unwrap()
+        .with_test_dev_fee(&developer, 5_000);
+    tokio::spawn(tenrai_stratum_bridge::run(config));
+    let pool = format!("stratum+tcp://{listen}");
+    let tag = "e2e dev fee";
+    // Each run stops after its first accepted block. After the first, a fee block would be due.
+    for _ in 0..3 {
+        let log = mine(&[
+            "--stratum",
+            &pool,
+            "-a",
+            ADDRESS,
+            "-w",
+            "rig1",
+            "--cpu-only",
+            "-t",
+            "2",
+            "--tag",
+            tag,
+        ])
+        .await;
+        assert!(log.contains("authorized on"), "{log}");
+        assert!(!log.contains("pays another address"), "{log}");
+    }
+    node.registered_block(ADDRESS, tag).await;
+    let recent = node.get("/v1/blocks/recent?limit=100").await.unwrap();
+    for block in recent["blocks"].as_array().unwrap() {
+        assert_ne!(block["reward_address"], developer.as_str());
+    }
+}
+
+/// A miner that agreed gets fee work once a block is due: the header then pays the developer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_miner_that_agreed_gets_work_that_pays_the_developer_once_a_block_is_due() {
+    let node = Node::start("bridge-dev-fee-agreed").await;
+    let developer = developer_address();
+    let listen = free_address().to_string();
+    let args = [
+        "fkfc-tenrai-bridge",
+        "--node",
+        &node.mining_url,
+        "--listen",
+        &listen,
+        "--tenq-mode",
+        "light",
+        "--no-api",
+    ];
+    let config = BridgeConfig::from_cli(&Cli::try_parse_from(args).unwrap())
+        .unwrap()
+        .with_test_dev_fee(&developer, 5_000);
+    tokio::spawn(tenrai_stratum_bridge::run(config));
+    let pool = format!("stratum+tcp://{listen}");
+    // One block for the miner makes a fee block due.
+    mine(&[
+        "--stratum",
+        &pool,
+        "-a",
+        ADDRESS,
+        "-w",
+        "rig1",
+        "--cpu-only",
+        "-t",
+        "2",
+        "--tag",
+        "e2e agreed",
+    ])
+    .await;
+    node.registered_block(ADDRESS, "e2e agreed").await;
+    let lock_of = |text: &str| {
+        tenrai_primitives::Address::parse(text)
+            .unwrap()
+            .address
+            .lock()
+    };
+    let header_lock = |notice: &Value| {
+        let bytes = hex::decode(notice["header"].as_str().unwrap()).unwrap();
+        tenrai_traidag::WorkHeader::from_bytes(&bytes)
+            .unwrap()
+            .reward_lock()
+    };
+    // Without the option: its own address.
+    let mut plain = Client::connect(&listen).await;
+    plain.subscribe().await;
+    plain
+        .request(
+            2,
+            "mining.authorize",
+            json!([format!("{ADDRESS}.plain"), ""]),
+        )
+        .await;
+    assert_eq!(
+        header_lock(&plain.notification("mining.notify").await),
+        lock_of(ADDRESS)
+    );
+    // With it: the developer's.
+    let mut agreed = Client::connect(&listen).await;
+    agreed.subscribe().await;
+    agreed
+        .request(
+            2,
+            "mining.authorize",
+            json!([format!("{ADDRESS}.agreed"), "devfee"]),
+        )
+        .await;
+    assert_eq!(
+        header_lock(&agreed.notification("mining.notify").await),
+        lock_of(&developer)
+    );
+}
+
+/// With the fee off, which is what `--dev-fee-percent 0` gives, every block pays the miner.
+#[tokio::test(flavor = "multi_thread")]
+async fn without_the_developer_fee_every_block_pays_the_miner() {
+    let node = Node::start("bridge-no-dev-fee").await;
+    let listen = start_bridge(&node, "--listen", &["--dev-fee-percent", "0"]).await;
+    let pool = format!("stratum+tcp://{listen}");
+    let tag = "e2e no dev fee";
+    for _ in 0..2 {
+        mine(&[
+            "--stratum",
+            &pool,
+            "-a",
+            ADDRESS,
+            "-w",
+            "rig1",
+            "--cpu-only",
+            "-t",
+            "2",
+            "--tag",
+            tag,
+        ])
+        .await;
+    }
+    node.registered_block(ADDRESS, tag).await;
+    let recent = node.get("/v1/blocks/recent?limit=100").await.unwrap();
+    for block in recent["blocks"].as_array().unwrap() {
+        if block["miner_tag"] == tag {
+            assert_eq!(block["reward_address"], ADDRESS);
+        }
+    }
+}

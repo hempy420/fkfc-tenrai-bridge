@@ -157,7 +157,7 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
     match devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)?
     {
         Some(fee) => println!(
-            "Developer fee {} %: one accepted block in {} of each payout address goes to {}",
+            "Developer fee {} %, only for miners that agree with devfee in the password: one accepted block in {} of each payout address goes to {}",
             fee.percent(),
             fee.every(),
             fee.address()
@@ -218,9 +218,12 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
     )
     .context("the client limits do not fit the share rate")?;
     let bans = Arc::new(bans::Bans::new(config.ban.clone()));
-    let devfee =
-        devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)?
-            .map(Arc::new);
+    let network = chain.network.address_network();
+    let devfee = match &config.dev_fee_test {
+        Some((address, rate)) => Some(devfee::DevFee::for_test(address, network, *rate)?),
+        None => devfee::DevFee::for_network(network, config.dev_fee_basis_points)?,
+    }
+    .map(Arc::new);
     let stats = Arc::new(Stats::new(bridge_info(
         &config,
         &chain,
@@ -331,7 +334,7 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
     log_settings(&config);
     match &devfee {
         Some(fee) => tracing::info!(
-            "developer fee {} %: of each payout address's accepted blocks, one in {} is mined to {} (--dev-fee-percent 0 turns it off)",
+            "developer fee {} %, only for miners that agree with devfee in the password: of each payout address's accepted blocks, one in {} is mined to {} (--dev-fee-percent 0 turns it off)",
             fee.percent(),
             fee.every(),
             fee.address()

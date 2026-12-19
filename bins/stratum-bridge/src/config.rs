@@ -29,6 +29,16 @@ const MAX_VERIFY_CONCURRENCY: usize = 64;
 const MAX_CANDIDATE_CONCURRENCY: usize = 32;
 const MAX_CANDIDATE_QUEUE: usize = 4_096;
 const MAX_URL_CHARS: usize = 512;
+/// Who a plain LAN listener accepts when --allow names nobody: this machine and private networks.
+pub(crate) const PRIVATE_RANGES: [&str; 7] = [
+    "127.0.0.0/8",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "::1/128",
+    "fc00::/7",
+    "fe80::/10",
+];
 const OWN_CERTIFICATE: &str = "fkfc-tenrai-bridge.crt";
 const OWN_KEY: &str = "fkfc-tenrai-bridge.key";
 
@@ -69,6 +79,8 @@ pub struct BridgeConfig {
     pub(crate) stats_interval: Duration,
     /// 0 turns the developer fee off.
     pub(crate) dev_fee_basis_points: u32,
+    /// Set by `with_test_dev_fee` only.
+    pub(crate) dev_fee_test: Option<(String, u32)>,
 }
 
 impl BridgeConfig {
@@ -86,6 +98,7 @@ impl BridgeConfig {
             .as_deref()
             .map(read_password)
             .transpose()?;
+        let mut plain_lan = false;
         for listener in &listeners {
             let remote = !listener.address.ip().is_loopback();
             if remote && !listener.tls {
@@ -101,14 +114,11 @@ impl BridgeConfig {
                         listener.address
                     );
                 }
-                // A password would cross the network in the clear, so the address list decides.
-                if cli.allow.is_empty() {
-                    bail!(
-                        "--plain-lan needs --allow with your miners' addresses, e.g. --allow 192.168.1.0/24"
-                    );
-                }
+                plain_lan = true;
             }
-            if remote && password.is_none() && cli.allow.is_empty() && !cli.public {
+            // A plain LAN listener has the private ranges as its address list.
+            let listed = !cli.allow.is_empty() || (!listener.tls && cli.plain_lan);
+            if remote && password.is_none() && !listed && !cli.public {
                 bail!(
                     "{} would accept miners from anywhere; set --password-file or --allow, or pass --public",
                     listener.address
@@ -174,7 +184,16 @@ impl BridgeConfig {
             tls_v2,
             web_origins: WebOrigins::parse(&cli.ws_origin)?,
             password,
-            allow: cli.allow.clone(),
+            // A plain listener has no encryption, so the address list decides who mines: the
+            // ranges given, else every private range.
+            allow: if plain_lan && cli.allow.is_empty() {
+                PRIVATE_RANGES
+                    .iter()
+                    .map(|range| range.parse().expect("a fixed range"))
+                    .collect()
+            } else {
+                cli.allow.clone()
+            },
             max_clients: cli.max_clients,
             max_clients_per_ip: cli.max_clients_per_ip,
             tag: cli.tag.clone(),
@@ -199,11 +218,21 @@ impl BridgeConfig {
             metrics_bind: cli.metrics_bind,
             stats_interval: Duration::from_secs(cli.stats_interval.max(5)),
             dev_fee_basis_points: cli.dev_fee_percent,
+            dev_fee_test: None,
         })
     }
 }
 
 impl BridgeConfig {
+    /// For end-to-end tests: a developer fee to `address` on a test or development chain, at a
+    /// rate high enough to see in a few blocks. Mainnet refuses it.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_test_dev_fee(mut self, address: &str, basis_points: u32) -> Self {
+        self.dev_fee_test = Some((address.to_owned(), basis_points));
+        self
+    }
+
     pub(crate) fn transport(&self, listener: &ListenerConfig) -> Transport {
         let acceptor = match (listener.tls, listener.protocol) {
             (false, _) => None,

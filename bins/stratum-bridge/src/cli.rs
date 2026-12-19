@@ -63,7 +63,7 @@ pub struct Cli {
     pub listen: Vec<String>,
     #[arg(
         long,
-        help = "Let --listen take a private LAN address, for miners without TLS on your own network; needs --allow"
+        help = "Let --listen take a private LAN address, for miners without TLS on your own network; accepts private addresses only, or the ranges of --allow"
     )]
     pub plain_lan: bool,
     #[arg(

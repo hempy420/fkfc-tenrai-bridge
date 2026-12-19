@@ -375,40 +375,36 @@ fn a_network_brings_its_own_ports() {
 }
 
 #[test]
-fn a_plain_listener_on_the_lan_needs_plain_lan_and_an_address_list() {
+fn a_plain_listener_on_the_lan_needs_plain_lan_and_takes_private_addresses_only() {
     let lan = ["--listen", "192.168.1.50:28720"];
     let refused = |args: &[&str]| config(args).err().map(|error| error.to_string()).unwrap();
     assert!(refused(&lan).contains("--plain-lan"));
-    assert!(refused(&[&lan[..], &["--plain-lan"]].concat()).contains("needs --allow"));
-    // A password would cross the network in the clear: it does not stand in for --allow.
-    assert!(refused(&[&lan[..], &["--plain-lan", "--public"]].concat()).contains("needs --allow"));
+    // Without --allow, private networks only.
+    let private = config(&[&lan[..], &["--plain-lan"]].concat()).unwrap();
+    let ranges: Vec<String> = private.allow.iter().map(ToString::to_string).collect();
+    assert_eq!(ranges, super::PRIVATE_RANGES);
+    assert!(!private.listeners[0].tls);
+    // --allow narrows it to the ranges named.
     let allowed =
         config(&[&lan[..], &["--plain-lan", "--allow", "192.168.1.0/24"]].concat()).unwrap();
+    assert_eq!(allowed.allow.len(), 1);
     assert_eq!(
         allowed.listeners[0].address,
         "192.168.1.50:28720".parse().unwrap()
     );
-    assert!(!allowed.listeners[0].tls);
-    // Every interface, with --allow deciding who gets in.
-    assert!(
-        config(&[
-            "--listen",
-            "0.0.0.0",
-            "--plain-lan",
-            "--allow",
-            "10.0.0.0/8"
-        ])
-        .is_ok()
+    // Every interface is fine: the address list decides who gets in.
+    assert_eq!(
+        config(&["--listen", "0.0.0.0", "--plain-lan"])
+            .unwrap()
+            .allow
+            .len(),
+        7
     );
     // Never a public address.
-    let public = refused(&[
-        "--listen",
-        "203.0.113.7",
-        "--plain-lan",
-        "--allow",
-        "10.0.0.0/8",
-    ]);
+    let public = refused(&["--listen", "203.0.113.7", "--plain-lan"]);
     assert!(public.contains("public"), "{public}");
+    // TLS listeners keep upstream's rule and get no address list of their own.
+    assert!(config(&[]).unwrap().allow.is_empty());
 }
 
 #[test]

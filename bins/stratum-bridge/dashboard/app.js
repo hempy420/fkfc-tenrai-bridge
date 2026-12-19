@@ -287,7 +287,7 @@ function showConnect(info) {
     ["Fixed difficulty", info.password ? "<password>,d=<difficulty> as the password" : "d=<difficulty> as the password"],
     ["Difficulty", `starts at ${difficulty(info.start_difficulty)}${maximum}, one share about every ${info.share_interval} s`],
     ["Developer fee", info.dev_fee_percent > 0
-      ? `${info.dev_fee_percent} %: of each address's accepted blocks, one in ${Math.round(100 / info.dev_fee_percent)} goes to the developers of this bridge`
+      ? `${info.dev_fee_percent} %, only for miners with devfee in the password: of each address's accepted blocks, one in ${Math.round(100 / info.dev_fee_percent)} goes to the developers of this bridge`
       : "off"],
   ];
   byId("connect").replaceChildren(
