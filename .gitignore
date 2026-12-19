@@ -29,6 +29,7 @@ coverage/
 /dev-user.*
 /tenrai-miner.json
 /tenrai-stratum-bridge.json
+/fkfc-tenrai-bridge.json
 
 # Local node state and generated storage
 /.tenrai/

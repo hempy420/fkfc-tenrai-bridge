@@ -1,5 +1,5 @@
 {
-  "name": "Tenrai Stratum Bridge",
+  "name": "FKFC Tenrai Bridge",
   "short_name": "Bridge",
   "description": "Dashboard of a Tenrai stratum bridge: connected workers, shares, hash rate and the blocks it passed to the node.",
   "start_url": "/",

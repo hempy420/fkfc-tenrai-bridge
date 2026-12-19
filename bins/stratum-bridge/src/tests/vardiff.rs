@@ -205,12 +205,18 @@ fn the_share_rate_settles_on_the_interval() {
 fn a_reconnecting_worker_resumes_at_a_difficulty_its_shares_measured() {
     let start = Instant::now();
     let mut first = Vardiff::new(settings(), start);
-    assert!(first.settled().is_none(), "a session without shares has measured nothing");
+    assert!(
+        first.settled().is_none(),
+        "a session without shares has measured nothing"
+    );
     let weight = first.difficulty().clone();
     for share in 0..8 {
         first.record(start + Duration::from_millis(share), &weight);
     }
-    let reached = first.settled().cloned().expect("eight shares measure a difficulty");
+    let reached = first
+        .settled()
+        .cloned()
+        .expect("eight shares measure a difficulty");
     let mut next = Vardiff::new(settings(), start);
     next.resume(&reached, start);
     assert_eq!(next.difficulty(), &reached);
@@ -219,6 +225,9 @@ fn a_reconnecting_worker_resumes_at_a_difficulty_its_shares_measured() {
     let mut fixed = Vardiff::new(settings(), start);
     fixed.fix(&ShareDifficulty::from_u64(4_096));
     fixed.resume(&reached, start);
-    assert_eq!(fixed.difficulty(), &settings().clamp(&ShareDifficulty::from_u64(4_096)));
+    assert_eq!(
+        fixed.difficulty(),
+        &settings().clamp(&ShareDifficulty::from_u64(4_096))
+    );
     assert!(fixed.settled().is_none());
 }

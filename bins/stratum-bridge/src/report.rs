@@ -6,9 +6,7 @@ use crate::{
     stats::{NetworkView, ProtocolView, Stats, Summary, WorkerView},
 };
 use std::{sync::Arc, time::Duration};
-use tenrai_mining::{
-    stratum::{difficulty_of, format_scaled},
-};
+use tenrai_mining::stratum::{difficulty_of, format_scaled};
 use tokio::{
     sync::RwLock,
     time::{Instant, MissedTickBehavior, interval, interval_at},

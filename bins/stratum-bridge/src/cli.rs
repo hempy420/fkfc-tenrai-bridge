@@ -15,8 +15,8 @@ use tenrai_primitives::{
 
 #[derive(Parser)]
 #[command(
-    name = "tenrai-stratum-bridge",
-    version,
+    name = "fkfc-tenrai-bridge",
+    version = crate::FORK_VERSION,
     about = "Serves Tenrai node work to miners over tenrai-mining-v1, and over tenrai-mining-v2 when asked",
     args_override_self = true
 )]
@@ -277,7 +277,7 @@ pub fn parse_cli(args: Vec<OsString>) -> anyhow::Result<Cli> {
 }
 
 fn default_config() -> Option<PathBuf> {
-    let path = tenrai_mining::config::default_path("tenrai-stratum-bridge.json")?;
+    let path = tenrai_mining::config::default_path("fkfc-tenrai-bridge.json")?;
     match tenrai_mining::config::create_default(&path, &<Cli as clap::CommandFactory>::command()) {
         Ok(true) => eprintln!("created {} with the default settings", path.display()),
         Ok(false) => {}

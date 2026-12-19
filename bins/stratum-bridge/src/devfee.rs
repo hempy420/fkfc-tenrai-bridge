@@ -63,8 +63,17 @@ impl Ledger {
 
 /// `--dev-fee-percent`: 0 to 5 in steps of 0.01.
 pub fn parse_percent(text: &str) -> Result<u32, String> {
-    let wrong = || format!("the developer fee is a percentage from 0 to {}", MAX_BASIS_POINTS / 100);
-    let percent: f64 = text.trim().trim_end_matches('%').parse().map_err(|_| wrong())?;
+    let wrong = || {
+        format!(
+            "the developer fee is a percentage from 0 to {}",
+            MAX_BASIS_POINTS / 100
+        )
+    };
+    let percent: f64 = text
+        .trim()
+        .trim_end_matches('%')
+        .parse()
+        .map_err(|_| wrong())?;
     if !percent.is_finite() || percent < 0.0 {
         return Err(wrong());
     }
@@ -94,7 +103,10 @@ impl DevFee {
 
     pub(crate) fn new(address: &str, network: AddressNetwork, basis_points: u32) -> Result<Self> {
         if basis_points == 0 || basis_points > MAX_BASIS_POINTS {
-            bail!("the developer fee is between 0.01 and {} %", MAX_BASIS_POINTS / 100);
+            bail!(
+                "the developer fee is between 0.01 and {} %",
+                MAX_BASIS_POINTS / 100
+            );
         }
         let Some(payout) = Address::parse_for_network(address, network)
             .ok()

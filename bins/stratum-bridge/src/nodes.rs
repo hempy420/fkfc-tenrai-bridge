@@ -130,7 +130,8 @@ impl Nodes {
             let mut healthy = Vec::with_capacity(self.clients.len());
             for (index, client) in self.clients.iter().enumerate() {
                 // Backups are checked only when one may be needed, and the main node while away.
-                let needed = index == active || index == 0 || failover.active_fails + 1 >= FAILS_TO_LEAVE;
+                let needed =
+                    index == active || index == 0 || failover.active_fails + 1 >= FAILS_TO_LEAVE;
                 healthy.push(needed && is_healthy(client, chain_id).await);
             }
             match failover.decide(active, &healthy) {

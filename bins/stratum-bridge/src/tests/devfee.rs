@@ -52,7 +52,11 @@ fn zero_and_a_network_without_an_address_mean_no_fee() {
 fn half_a_percent_is_the_200th_block_and_never_an_earlier_one() {
     let fee = fee(50);
     assert_eq!(fee.every(), 200);
-    assert_eq!(mine(&fee, MINER, 199), 0, "a fee block before 199 of the miner's own");
+    assert_eq!(
+        mine(&fee, MINER, 199),
+        0,
+        "a fee block before 199 of the miner's own"
+    );
     assert!(fee.take_turn(MINER), "the 200th block is the developer's");
     fee.accepted(MINER, true);
     assert_eq!(mine(&fee, MINER, 199), 0);
@@ -62,7 +66,12 @@ fn half_a_percent_is_the_200th_block_and_never_an_earlier_one() {
 
 #[test]
 fn over_many_blocks_the_fee_is_the_set_share_and_not_more() {
-    for (basis_points, blocks) in [(50, 100_000_u64), (1, 100_000), (100, 30_000), (500, 30_000)] {
+    for (basis_points, blocks) in [
+        (50, 100_000_u64),
+        (1, 100_000),
+        (100, 30_000),
+        (500, 30_000),
+    ] {
         let fee = fee(basis_points);
         let paid = mine(&fee, MINER, blocks);
         let most = blocks * u64::from(basis_points) / 10_000;
@@ -98,7 +107,10 @@ fn one_session_of_an_address_holds_the_turn() {
     assert!(fee.take_turn(MINER));
     fee.accepted(MINER, true);
     assert_eq!(fee.fee_blocks(), 1);
-    assert!(!fee.take_turn(MINER), "a second fee block right after the first");
+    assert!(
+        !fee.take_turn(MINER),
+        "a second fee block right after the first"
+    );
 }
 
 #[test]

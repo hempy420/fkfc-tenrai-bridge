@@ -49,6 +49,8 @@ use tokio::{
 };
 use vardiff::VardiffSettings;
 
+/// The version of this fork; the package keeps the version of the upstream release it is built on.
+pub const FORK_VERSION: &str = "0.1.0";
 const PASSWORD_DOMAIN: &[u8] = b"TRAI_STRATUM_PASSWORD_V1";
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 const FULL_WARNING_EVERY: Duration = Duration::from_secs(60);
@@ -109,13 +111,19 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
     if let Some(pinned) = config.chain_id
         && pinned != chain.chain_id
     {
-        bail!("node {address} serves chain {}, not --chain-id {pinned}", chain.chain_id);
+        bail!(
+            "node {address} serves chain {}, not --chain-id {pinned}",
+            chain.chain_id
+        );
     }
     println!(
         "Node {address}: tenraid {}, {} chain {}, height {}",
         info.node_version, chain.network, chain.chain_id, chain.height
     );
-    let sync = node.sync().await.context("the node did not say whether it is synced")?;
+    let sync = node
+        .sync()
+        .await
+        .context("the node did not say whether it is synced")?;
     if !sync.synced {
         bail!(
             "the node is not synced yet ({}); miners get work once it is",
@@ -137,13 +145,17 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
         let client = NodeClient::new(backup)?;
         let state = match tokio::time::timeout(PATIENCE, client.sync()).await {
             Ok(Ok(status)) if status.synced => "synced".to_owned(),
-            Ok(Ok(status)) => format!("not synced ({})", tenrai_mining::node::sync_progress(&status)),
+            Ok(Ok(status)) => format!(
+                "not synced ({})",
+                tenrai_mining::node::sync_progress(&status)
+            ),
             Ok(Err(error)) => format!("no answer: {error}"),
             Err(_) => "no answer in 10 s".to_owned(),
         };
         println!("Backup node {}: {state}", nodes::name(&client));
     }
-    match devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)? {
+    match devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)?
+    {
         Some(fee) => println!(
             "Developer fee {} %: one accepted block in {} of each payout address goes to {}",
             fee.percent(),
@@ -157,7 +169,13 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
             "Would listen on {} ({}{})",
             listener.address,
             listener.protocol.label(),
-            if listener.tls { ", TLS" } else if listener.web { ", WebSocket" } else { ", plain" }
+            if listener.tls {
+                ", TLS"
+            } else if listener.web {
+                ", WebSocket"
+            } else {
+                ", plain"
+            }
         );
     }
     println!("Node OK, template OK, ready to mine");
@@ -165,7 +183,10 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
 }
 
 async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConfig) -> Result<()> {
-    tracing::info!("tenrai-stratum-bridge {}", env!("CARGO_PKG_VERSION"));
+    tracing::info!(
+        "fkfc-tenrai-bridge {FORK_VERSION} (a fork of tenrai-stratum-bridge {})",
+        env!("CARGO_PKG_VERSION")
+    );
     let node = NodeClient::new(&config.node)?;
     let chain = node.wait_for_chain(config.chain_id).await?;
     tracing::info!(
@@ -262,10 +283,12 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         Arc::clone(&found),
         Arc::clone(&stats),
         templates.registration_height_source(),
-        config.candidate_concurrency,
-        config.candidate_queue,
-        devfee.clone(),
-        config.block_dir.clone(),
+        candidates::CandidateSettings {
+            workers: config.candidate_concurrency,
+            capacity: config.candidate_queue,
+            devfee: devfee.clone(),
+            block_dir: config.block_dir.clone(),
+        },
     );
     let verification_per_minute = config
         .vardiff

@@ -167,7 +167,7 @@ function overviewBlock(block) {
     ["Found", stamp(block.time)],
     ["Height", outside("cut", block.height, count(block.height))],
     ["Block", outside("block", block.block_id, short(block.block_id, 6))],
-    ["Worker", twoLines(block.worker, minerLink(block.address))],
+    ["Worker", twoLines(block.worker, block.dev_fee ? "developer fee" : minerLink(block.address))],
     ["Status", badge(block.status, block.reason)],
   ]);
 }
@@ -286,6 +286,9 @@ function showConnect(info) {
     ["Password", info.password ? "ask the operator" : "none needed"],
     ["Fixed difficulty", info.password ? "<password>,d=<difficulty> as the password" : "d=<difficulty> as the password"],
     ["Difficulty", `starts at ${difficulty(info.start_difficulty)}${maximum}, one share about every ${info.share_interval} s`],
+    ["Developer fee", info.dev_fee_percent > 0
+      ? `${info.dev_fee_percent} %: of each address's accepted blocks, one in ${Math.round(100 / info.dev_fee_percent)} goes to the developers of this bridge`
+      : "off"],
   ];
   byId("connect").replaceChildren(
     el("dt", "", "Stratum"),

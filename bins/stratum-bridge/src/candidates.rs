@@ -12,10 +12,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
-use tenrai_mining::{
-    console::Tally,
-    node::Submission,
-};
+use tenrai_mining::{console::Tally, node::Submission};
 use tenrai_primitives::Hash384;
 use tenrai_traidag::WorkHeader;
 use tokio::{
@@ -77,6 +74,16 @@ impl<T> Waiting<T> {
     }
 }
 
+pub(crate) struct CandidateSettings {
+    /// Blocks sent to the node at once.
+    pub(crate) workers: usize,
+    /// Blocks that may wait for the node.
+    pub(crate) capacity: usize,
+    pub(crate) devfee: Option<Arc<DevFee>>,
+    /// Where refused blocks are saved.
+    pub(crate) block_dir: Option<PathBuf>,
+}
+
 pub(crate) struct CandidateQueue {
     waiting: Waiting<Candidate>,
     state: Mutex<CandidateState>,
@@ -115,11 +122,14 @@ impl CandidateQueue {
         found: Arc<Tally>,
         stats: Arc<Stats>,
         registration_height: Arc<AtomicU64>,
-        workers: usize,
-        capacity: usize,
-        devfee: Option<Arc<DevFee>>,
-        block_dir: Option<PathBuf>,
+        settings: CandidateSettings,
     ) -> Arc<Self> {
+        let CandidateSettings {
+            workers,
+            capacity,
+            devfee,
+            block_dir,
+        } = settings;
         let queue = Arc::new(Self {
             waiting: Waiting::new(capacity),
             state: Mutex::new(CandidateState::default()),

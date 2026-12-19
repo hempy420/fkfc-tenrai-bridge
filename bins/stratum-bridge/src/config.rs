@@ -29,8 +29,8 @@ const MAX_VERIFY_CONCURRENCY: usize = 64;
 const MAX_CANDIDATE_CONCURRENCY: usize = 32;
 const MAX_CANDIDATE_QUEUE: usize = 4_096;
 const MAX_URL_CHARS: usize = 512;
-const OWN_CERTIFICATE: &str = "tenrai-stratum-bridge.crt";
-const OWN_KEY: &str = "tenrai-stratum-bridge.key";
+const OWN_CERTIFICATE: &str = "fkfc-tenrai-bridge.crt";
+const OWN_KEY: &str = "fkfc-tenrai-bridge.key";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ListenerConfig {

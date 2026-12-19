@@ -35,8 +35,8 @@ fn summary() -> Summary {
             min_difficulty: 1.0,
             max_difficulty: None,
             share_interval: 20,
-        dev_fee_percent: 0.0,
-        dev_fee_address: None,
+            dev_fee_percent: 0.0,
+            dev_fee_address: None,
         },
     }
 }

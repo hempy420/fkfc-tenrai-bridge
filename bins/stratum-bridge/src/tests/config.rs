@@ -382,22 +382,51 @@ fn a_plain_listener_on_the_lan_needs_plain_lan_and_an_address_list() {
     assert!(refused(&[&lan[..], &["--plain-lan"]].concat()).contains("needs --allow"));
     // A password would cross the network in the clear: it does not stand in for --allow.
     assert!(refused(&[&lan[..], &["--plain-lan", "--public"]].concat()).contains("needs --allow"));
-    let allowed = config(&[&lan[..], &["--plain-lan", "--allow", "192.168.1.0/24"]].concat()).unwrap();
-    assert_eq!(allowed.listeners[0].address, "192.168.1.50:28720".parse().unwrap());
+    let allowed =
+        config(&[&lan[..], &["--plain-lan", "--allow", "192.168.1.0/24"]].concat()).unwrap();
+    assert_eq!(
+        allowed.listeners[0].address,
+        "192.168.1.50:28720".parse().unwrap()
+    );
     assert!(!allowed.listeners[0].tls);
     // Every interface, with --allow deciding who gets in.
-    assert!(config(&["--listen", "0.0.0.0", "--plain-lan", "--allow", "10.0.0.0/8"]).is_ok());
+    assert!(
+        config(&[
+            "--listen",
+            "0.0.0.0",
+            "--plain-lan",
+            "--allow",
+            "10.0.0.0/8"
+        ])
+        .is_ok()
+    );
     // Never a public address.
-    let public = refused(&["--listen", "203.0.113.7", "--plain-lan", "--allow", "10.0.0.0/8"]);
+    let public = refused(&[
+        "--listen",
+        "203.0.113.7",
+        "--plain-lan",
+        "--allow",
+        "10.0.0.0/8",
+    ]);
     assert!(public.contains("public"), "{public}");
 }
 
 #[test]
 fn backup_nodes_get_the_networks_mining_port_like_the_main_node() {
-    let built = config(&["--backup-node", "10.0.0.2,10.0.0.3:9000", "--backup-node", "https://node.example"]).unwrap();
+    let built = config(&[
+        "--backup-node",
+        "10.0.0.2,10.0.0.3:9000",
+        "--backup-node",
+        "https://node.example",
+    ])
+    .unwrap();
     assert_eq!(
         built.backup_nodes,
-        ["http://10.0.0.2:28702", "http://10.0.0.3:9000", "https://node.example"]
+        [
+            "http://10.0.0.2:28702",
+            "http://10.0.0.3:9000",
+            "https://node.example"
+        ]
     );
     assert!(config(&[]).unwrap().backup_nodes.is_empty());
 }
@@ -405,7 +434,17 @@ fn backup_nodes_get_the_networks_mining_port_like_the_main_node() {
 #[test]
 fn the_developer_fee_is_half_a_percent_unless_set() {
     assert_eq!(config(&[]).unwrap().dev_fee_basis_points, 50);
-    assert_eq!(config(&["--dev-fee-percent", "0"]).unwrap().dev_fee_basis_points, 0);
-    assert_eq!(config(&["--dev-fee-percent", "1"]).unwrap().dev_fee_basis_points, 100);
+    assert_eq!(
+        config(&["--dev-fee-percent", "0"])
+            .unwrap()
+            .dev_fee_basis_points,
+        0
+    );
+    assert_eq!(
+        config(&["--dev-fee-percent", "1"])
+            .unwrap()
+            .dev_fee_basis_points,
+        100
+    );
     assert!(Cli::try_parse_from(["bridge", "--dev-fee-percent", "6"]).is_err());
 }

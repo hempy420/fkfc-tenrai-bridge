@@ -9,7 +9,7 @@ license.workspace = true
 path = "src/lib.rs"
 
 [[bin]]
-name = "tenrai-stratum-bridge"
+name = "fkfc-tenrai-bridge"
 path = "src/main.rs"
 
 [dependencies]

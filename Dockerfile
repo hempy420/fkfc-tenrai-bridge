@@ -22,8 +22,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM source AS build-stratum
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    AWS_LC_SYS_USE_SYSTEM=0 cargo build --locked --release -p tenrai-stratum-bridge --bin tenrai-stratum-bridge \
-    && install -Dm755 target/release/tenrai-stratum-bridge /out/tenrai-stratum-bridge
+    AWS_LC_SYS_USE_SYSTEM=0 cargo build --locked --release -p tenrai-stratum-bridge --bin fkfc-tenrai-bridge \
+    && install -Dm755 target/release/fkfc-tenrai-bridge /out/fkfc-tenrai-bridge
 
 FROM source AS build-wallet
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
@@ -47,9 +47,9 @@ WORKDIR /var/lib/tenrai
 STOPSIGNAL SIGINT
 
 FROM runtime AS stratum-bridge
-COPY --from=build-stratum /out/tenrai-stratum-bridge /usr/local/bin/tenrai-stratum-bridge
+COPY --from=build-stratum /out/fkfc-tenrai-bridge /usr/local/bin/fkfc-tenrai-bridge
 EXPOSE 28721/tcp 28722/tcp
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/tenrai-stratum-bridge"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/fkfc-tenrai-bridge"]
 CMD ["--no-color"]
 
 FROM runtime AS wallet-daemon
