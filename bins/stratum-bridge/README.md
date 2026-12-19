@@ -54,9 +54,10 @@ a farm of rigs on its own network needs:
    `<your TRAI address>.<rig name>`, any password (`d=<difficulty>` pins the
    share difficulty).
 
-   ```sh
-   tenrai-miner --stratum stratum+tcp://192.168.1.50:28720 -a <your TRAI address> -w rig1
-   ```
+   The miner must be able to use plain stratum to another machine. Tenrai's
+   own `tenrai-miner` only does that to the machine it runs on; for it, open a
+   TLS listener with `--listen-tls` as the [official guide](UPSTREAM-README.md)
+   describes.
 
 The dashboard is at `http://127.0.0.1:28771/` on the bridge's machine, and the
 log prints the table of rigs every minute.
