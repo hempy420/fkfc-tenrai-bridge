@@ -53,6 +53,10 @@ The mining protocol is untouched, so any miner that works with the official
 bridge works with this one in the same way. See
 [which miners can connect](bins/stratum-bridge/README.md#which-miners-can-connect).
 
+**Want to let others mine through your node?** The bridge can be opened to the
+internet over its encrypted ports; see
+[running a public bridge](bins/stratum-bridge/README.md#running-a-public-bridge).
+
 ## About this repository
 
 It is a fork of the whole Tenrai repository so that it stays easy to compare

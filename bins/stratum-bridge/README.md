@@ -154,9 +154,59 @@ makes its own certificate on the first start; the miner must be told to trust
 it, as the [official guide](UPSTREAM-README.md) describes. A real certificate
 for a domain name can be given with `--tls-cert` and `--tls-key`.
 
+To take miners from the internet, see
+[Running a public bridge](#running-a-public-bridge).
+
 **If a rig does not connect:** check the IP address and port, check that the
 rig is on the same private network (or listed in `--allow`), and look at the
 log (`L` on the screen): a refused rig is named there with the reason.
+
+## Running a public bridge
+
+You can open the bridge to miners on the internet, so that people without a
+node of their own can solo mine through yours. This uses the encrypted ports,
+which are the official bridge's and work the same way here.
+
+```sh
+fkfc-tenrai-bridge --listen-tls 0.0.0.0:28721 --listen-v2-tls 0.0.0.0:28722 --public --autoban
+```
+
+Then forward those two ports from your router or firewall to the bridge's
+computer, and give miners the address:
+
+```sh
+tenrai-miner -a <their TRAI address> --stratum stratum+tls://<your address>:28721 -w rig1
+```
+
+What to know before you do:
+
+- **It is still solo mining, not a pool.** Each miner is paid directly for the
+  blocks that miner finds. Nothing is shared out, and you never hold anyone's
+  coins.
+- **Only the encrypted ports can face the internet.** A plain port refuses a
+  public address, and `--plain-lan` takes private addresses only. Miners on a
+  public bridge therefore need a miner with Tenrai's TLS (TLS 1.3 with the
+  X25519MLKEM768 key exchange), such as the official `tenrai-miner`.
+- **Say who may connect.** The bridge will not start on a public address
+  until you choose: `--public` for everyone, `--password-file` for people you
+  give a password to, or `--allow` for certain addresses.
+- **The certificate.** Without one of your own the bridge makes a certificate
+  on the first start and says where it is. Miners must then be given that
+  `.crt` file and start with `--tls-ca <file>`; without it they refuse to
+  connect. Add `--tls-name <your host name or public IP>` so the certificate
+  carries the address miners use. With a certificate for a real domain name
+  (`--tls-cert`, `--tls-key`) miners need nothing extra.
+- **Protect it.** Turn on `--autoban`, and set `--max-clients` and
+  `--max-clients-per-ip` to what your computer can carry: the bridge rechecks
+  the proof of work of every share, so many miners mean real processor use.
+- **Keep the dashboard private.** Do not forward its port with the admin
+  password set; it is plain HTTP. Leave `--api-bind` on `127.0.0.1`, or put a
+  TLS proxy with its own login in front.
+- **You are not paid for running it.** There is no operator fee. The only fee
+  in the bridge is the developer fee, which a miner pays only by opting in.
+
+Every one of these settings is also on the screen (`S`) and the dashboard's
+Settings page.
 
 ## Run it as a service
 
