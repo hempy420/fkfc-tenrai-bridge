@@ -68,6 +68,8 @@ struct Session<'a, S> {
     judge: ShareJudge,
     /// The last checked share was valid; such a session leaves the shared budgets alone.
     proven: bool,
+    /// This session's jobs pay the developer address until it finds one block (see `devfee`).
+    fee_turn: bool,
     ended: Option<String>,
 }
 
@@ -258,6 +260,7 @@ where
             .expect("fixed session request budget"),
             judge: ShareJudge::default(),
             proven: false,
+            fee_turn: false,
             ended: None,
         }
     }
@@ -471,6 +474,11 @@ impl<S> Drop for Session<'_, S> {
             .unwrap_or_default();
         match &self.miner {
             Some(miner) => {
+                if self.fee_turn
+                    && let Some(fee) = &self.bridge.devfee
+                {
+                    fee.release_turn(&miner.address);
+                }
                 self.bridge.stats.disconnected(&miner.login);
                 tracing::info!("worker {} disconnected{reason}", miner.label);
             }

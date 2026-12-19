@@ -14,6 +14,8 @@ fn info() -> BridgeInfo {
         min_difficulty: 1.0,
         max_difficulty: None,
         share_interval: 20,
+        dev_fee_percent: 0.0,
+        dev_fee_address: None,
     }
 }
 
@@ -27,6 +29,7 @@ fn found(worker: &str, marker: u8) -> FoundBlock {
         address: ADDRESS.into(),
         worker: worker.into(),
         id: Hash384([marker; 48]),
+        dev_fee: false,
         height: 550,
     }
 }

@@ -209,6 +209,14 @@ pub struct Cli {
     pub stats_interval: u64,
     #[arg(short = 'd', long)]
     pub debug: bool,
+    #[arg(
+        long,
+        value_name = "PERCENT",
+        default_value = "0.5",
+        value_parser = crate::devfee::parse_percent,
+        help = "Share of each payout address's blocks mined to this fork's developers, 0 to 5; 0 turns it off"
+    )]
+    pub dev_fee_percent: u32,
     #[arg(long)]
     pub log_file: Option<PathBuf>,
     #[arg(long)]

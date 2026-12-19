@@ -9,6 +9,7 @@ const HASHRATE: &str = "tenrai_bridge_hashrate_hashes_per_second";
 const CONNECTIONS: &str = "tenrai_bridge_connections";
 const SHARES: &str = "tenrai_bridge_shares_total";
 const BLOCKS: &str = "tenrai_bridge_blocks_total";
+const DEV_FEE_BLOCKS: &str = "tenrai_bridge_dev_fee_blocks_total";
 const WORKER_HASHRATE: &str = "tenrai_bridge_worker_hashrate_hashes_per_second";
 const WORKER_SHARES: &str = "tenrai_bridge_worker_shares_total";
 const WORKER_BLOCKS: &str = "tenrai_bridge_worker_blocks_total";
@@ -96,6 +97,12 @@ pub(crate) fn render(summary: &Summary, workers: &[WorkerView]) -> String {
         "Work blocks sent to the node, by its answer",
     );
     blocks(&mut out, BLOCKS, &[], summary.blocks);
+    out.family(
+        DEV_FEE_BLOCKS,
+        Kind::Counter,
+        "Accepted work blocks that were paid to the developer fee address",
+    );
+    out.sample(DEV_FEE_BLOCKS, &[], summary.dev_fee_blocks);
     if let Some(seconds) = summary.last_block_seconds {
         out.gauge(
             "tenrai_bridge_last_block_age_seconds",

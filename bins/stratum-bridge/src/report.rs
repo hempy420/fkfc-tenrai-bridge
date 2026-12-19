@@ -85,6 +85,12 @@ pub(crate) fn lines(summary: &Summary, workers: &[WorkerView]) -> Vec<String> {
         summary.shares.limited,
         summary.blocks.accepted
     );
+    if summary.dev_fee_blocks > 0 {
+        first.push_str(&format!(
+            " ({} of them the developer fee)",
+            summary.dev_fee_blocks
+        ));
+    }
     if summary.blocks.stale + summary.blocks.rejected > 0 {
         first.push_str(&format!(
             " ({} stale, {} rejected)",

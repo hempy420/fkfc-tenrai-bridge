@@ -45,8 +45,10 @@ where
         match checked {
             Ok(accepted) => {
                 let mut replace_work = false;
+                let mut fee_block = false;
                 if let Some((job, header)) = accepted.block {
                     let template_id = job.template_id();
+                    let dev_fee = job.pays_developer();
                     // Enforce the one-block limit even for empty templates.
                     let empty = job.body().transactions().is_empty();
                     match self
@@ -55,6 +57,12 @@ where
                         .enqueue(&login, &address, &worker, job, header)
                     {
                         CandidateEnqueue::Queued => {
+                            // The fee block is found: the next jobs pay the miner again. The
+                            // ledger keeps the turn until the node has answered.
+                            if dev_fee && self.fee_turn {
+                                self.fee_turn = false;
+                                fee_block = true;
+                            }
                             self.found_block = true;
                             replace_work = self
                                 .work
@@ -88,6 +96,9 @@ where
                     .await?;
                 if replace_work {
                     self.replace_work().await?;
+                }
+                if fee_block && self.work.is_some() && !replace_work {
+                    self.notify_current().await?;
                 }
             }
             Err(reason) => {

@@ -34,6 +34,8 @@ pub(crate) struct Job {
     template: MiningTemplate,
     hasher: SharedTenQContext,
     network: &'static str,
+    /// Issued with the developer address as its payout (see `devfee`).
+    fee: bool,
 }
 
 #[derive(Clone)]
@@ -70,6 +72,7 @@ impl Job {
             template,
             hasher,
             network,
+            fee: false,
         }
     }
 
@@ -96,7 +99,18 @@ impl Job {
             template,
             hasher: self.hasher.clone(),
             network: self.network,
+            fee: false,
         })
+    }
+
+    /// Marks a job that `for_miner` bound to the developer address.
+    pub(crate) fn paying_developer(mut self) -> Self {
+        self.fee = true;
+        self
+    }
+
+    pub(crate) const fn pays_developer(&self) -> bool {
+        self.fee
     }
 
     pub(crate) const fn id(&self) -> Hash384 {

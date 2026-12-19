@@ -135,13 +135,27 @@ where
         let Some(miner) = &self.miner else {
             return Ok(None);
         };
-        let payout = miner.payout;
+        let mut payout = miner.payout;
+        if let Some(fee) = &self.bridge.devfee {
+            if !self.fee_turn && fee.take_turn(&miner.address) {
+                self.fee_turn = true;
+                tracing::debug!("{} mines its next block for the developer fee", miner.label);
+            }
+            if self.fee_turn {
+                payout = fee.payout();
+            }
+        }
         let tag = self.bridge.tag.as_deref().unwrap_or(&self.tag);
         let issue = self
             .jobs
             .next_issue()
             .ok_or_else(|| anyhow!("Stratum job sequence exhausted"))?;
         let job = work.for_miner(payout, tag, issue)?;
+        let job = if self.fee_turn {
+            job.paying_developer()
+        } else {
+            job
+        };
         let share_target = self.vardiff.target_for_job(job.target());
         let notice = job.notice(share_target);
         let job_id = job.id();

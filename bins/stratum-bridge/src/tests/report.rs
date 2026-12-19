@@ -20,6 +20,7 @@ fn summary() -> Summary {
             ..ShareCounts::default()
         },
         blocks: BlockCounts::default(),
+        dev_fee_blocks: 0,
         last_block_seconds: None,
         banned: 0,
         refused: 0,
@@ -34,6 +35,8 @@ fn summary() -> Summary {
             min_difficulty: 1.0,
             max_difficulty: None,
             share_interval: 20,
+        dev_fee_percent: 0.0,
+        dev_fee_address: None,
         },
     }
 }

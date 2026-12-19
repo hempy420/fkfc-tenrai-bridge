@@ -30,6 +30,8 @@ fn stats() -> Stats {
         min_difficulty: 1.0,
         max_difficulty: None,
         share_interval: 20,
+        dev_fee_percent: 0.0,
+        dev_fee_address: None,
     })
 }
 
@@ -67,6 +69,7 @@ fn the_summary_and_workers_read_as_valid_prometheus_text() {
             address: ADDRESS.into(),
             worker: "rig\"1\"".into(),
             id: Hash384([1; 48]),
+            dev_fee: false,
             height: 550,
         },
         BlockStatus::Accepted,

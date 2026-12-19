@@ -5,6 +5,7 @@ mod cidr;
 mod cli;
 mod clients;
 mod config;
+mod devfee;
 mod jobs;
 mod metrics;
 mod rate_limit;
@@ -16,6 +17,7 @@ mod vardiff;
 
 pub use cli::{Cli, parse_cli};
 pub use config::BridgeConfig;
+pub use devfee::{DEFAULT_BASIS_POINTS, DEV_FEE_ADDRESS_MAINNET, parse_percent};
 
 use anyhow::{Context, Result, bail};
 use candidates::CandidateQueue;
@@ -68,6 +70,7 @@ struct Bridge {
     templates: Arc<TemplateAllocator>,
     stats: Arc<Stats>,
     vardiff: VardiffSettings,
+    devfee: Option<Arc<devfee::DevFee>>,
     full_warned: Mutex<Option<Instant>>,
     stop: watch::Sender<bool>,
 }
@@ -103,7 +106,15 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
     )
     .context("the client limits do not fit the share rate")?;
     let bans = Arc::new(bans::Bans::new(config.ban.clone()));
-    let stats = Arc::new(Stats::new(bridge_info(&config, &chain, &listeners)?));
+    let devfee =
+        devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)?
+            .map(Arc::new);
+    let stats = Arc::new(Stats::new(bridge_info(
+        &config,
+        &chain,
+        &listeners,
+        devfee.as_deref(),
+    )?));
     let templates = TemplateAllocator::start(TemplateSource {
         node: node.clone(),
         chain,
@@ -162,6 +173,7 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         templates.registration_height_source(),
         config.candidate_concurrency,
         config.candidate_queue,
+        devfee.clone(),
     );
     let verification_per_minute = config
         .vardiff
@@ -196,10 +208,20 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         templates,
         stats,
         vardiff: config.vardiff.clone(),
+        devfee: devfee.clone(),
         full_warned: Mutex::new(None),
         stop: watch::channel(false).0,
     });
     log_settings(&config);
+    match &devfee {
+        Some(fee) => tracing::info!(
+            "developer fee {} %: of each payout address's accepted blocks, one in {} is mined to {} (--dev-fee-percent 0 turns it off)",
+            fee.percent(),
+            fee.every(),
+            fee.address()
+        ),
+        None => tracing::info!("developer fee off"),
+    }
     for (listener, settings) in listeners {
         let protocol = settings.protocol;
         let transport = config.transport(&settings);
@@ -352,6 +374,7 @@ fn bridge_info(
     config: &BridgeConfig,
     chain: &NodeChain,
     listeners: &[(TcpListener, ListenerConfig)],
+    devfee: Option<&devfee::DevFee>,
 ) -> Result<BridgeInfo> {
     let listeners = listeners
         .iter()
@@ -374,6 +397,8 @@ fn bridge_info(
         min_difficulty: config.vardiff.min.as_f64(),
         max_difficulty: config.vardiff.max.as_ref().map(ShareDifficulty::as_f64),
         share_interval: config.vardiff.share_interval.as_secs(),
+        dev_fee_percent: devfee.map_or(0.0, devfee::DevFee::percent),
+        dev_fee_address: devfee.map(|fee| fee.address().to_owned()),
     })
 }
 

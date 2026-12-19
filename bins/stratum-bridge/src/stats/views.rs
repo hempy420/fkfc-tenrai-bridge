@@ -25,6 +25,8 @@ pub(crate) struct Summary {
     pub(crate) connections: u64,
     pub(crate) shares: ShareCounts,
     pub(crate) blocks: BlockCounts,
+    /// Of the accepted blocks, those paid to the developer address.
+    pub(crate) dev_fee_blocks: u64,
     pub(crate) last_block_seconds: Option<u64>,
     pub(crate) banned: usize,
     pub(crate) refused: u64,
@@ -74,6 +76,8 @@ pub(crate) struct BlockView {
     pub(crate) height: u64,
     pub(crate) address: String,
     pub(crate) worker: String,
+    /// Paid to the developer address, which is then `address`.
+    pub(crate) dev_fee: bool,
     pub(crate) status: BlockStatus,
     pub(crate) reason: Option<String>,
     pub(crate) time: u64,
@@ -115,6 +119,7 @@ impl Stats {
             connections,
             shares: state.shares,
             blocks: state.found,
+            dev_fee_blocks: state.dev_fee_blocks,
             last_block_seconds: state.last_block.map(|at| now.duration_since(at).as_secs()),
             banned,
             refused: state.refused,
@@ -228,6 +233,7 @@ impl BlockRecord {
             height: self.found.height,
             address: self.found.address.clone(),
             worker: self.found.worker.clone(),
+            dev_fee: self.found.dev_fee,
             status: self.status,
             reason: self.reason.clone(),
             time: self

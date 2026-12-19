@@ -1,4 +1,5 @@
 use crate::{
+    devfee::DevFee,
     jobs::Job,
     stats::{BlockStatus, FoundBlock, Stats},
 };
@@ -79,10 +80,14 @@ pub(crate) struct CandidateQueue {
     state: Mutex<CandidateState>,
     found: Arc<Tally>,
     stats: Arc<Stats>,
+    devfee: Option<Arc<DevFee>>,
 }
 
 struct Candidate {
     found: FoundBlock,
+    /// The address of the session that found the block; the block pays it unless it is a
+    /// developer fee block.
+    owner: String,
     job: Job,
     header: WorkHeader,
 }
@@ -109,12 +114,14 @@ impl CandidateQueue {
         registration_height: Arc<AtomicU64>,
         workers: usize,
         capacity: usize,
+        devfee: Option<Arc<DevFee>>,
     ) -> Arc<Self> {
         let queue = Arc::new(Self {
             waiting: Waiting::new(capacity),
             state: Mutex::new(CandidateState::default()),
             found: Arc::clone(&found),
             stats: Arc::clone(&stats),
+            devfee,
         });
         for _ in 0..workers {
             tokio::spawn(run_worker(
@@ -145,18 +152,26 @@ impl CandidateQueue {
         }
         drop(state);
 
+        let dev_fee = job.pays_developer();
+        let paid = match (&self.devfee, dev_fee) {
+            (Some(fee), true) => fee.address(),
+            _ => address,
+        };
         let candidate = Candidate {
             found: FoundBlock {
                 login: login.to_owned(),
-                address: address.to_owned(),
+                address: paid.to_owned(),
                 worker: worker.to_owned(),
                 id,
                 height: job.anchor_height(),
+                dev_fee,
             },
+            owner: address.to_owned(),
             job,
             header,
         };
         if let Some(evicted) = self.waiting.push(candidate) {
+            self.settle(&evicted, false);
             let reason = "newer blocks took its place while the node was busy";
             self.stats.block(
                 &evicted.found,
@@ -176,6 +191,28 @@ impl CandidateQueue {
     fn finish(&self, id: Hash384) {
         if let Ok(mut state) = self.state.lock() {
             state.finish(id);
+        }
+    }
+
+    /// Tells the developer fee ledger how a block ended. Only accepted blocks count; a fee block
+    /// that was not accepted gives the turn back, so the next block of that address is tried again.
+    fn settle(&self, candidate: &Candidate, accepted: bool) {
+        let Some(fee) = &self.devfee else { return };
+        if accepted {
+            fee.accepted(&candidate.owner, candidate.found.dev_fee);
+            if candidate.found.dev_fee {
+                tracing::info!(
+                    "block {} at height {} from {} was the developer fee block ({} of {} accepted blocks, {} %)",
+                    &candidate.found.id.to_hex()[..16],
+                    candidate.found.height,
+                    candidate.found.worker,
+                    fee.fee_blocks(),
+                    fee.fee_blocks() + fee.miner_blocks(),
+                    fee.percent()
+                );
+            }
+        } else if candidate.found.dev_fee {
+            fee.release_turn(&candidate.owner);
         }
     }
 }
@@ -212,6 +249,7 @@ async fn run_worker(
     loop {
         let candidate = queue.next().await;
         let block = &candidate.found;
+        let mut accepted = false;
         let answer = submit(
             &node,
             &candidate.header,
@@ -231,6 +269,7 @@ async fn run_worker(
             CandidateSubmission::Submitted(Submission::Accepted | Submission::Known) => {
                 stats.block(block, BlockStatus::Accepted, None);
                 found.accepted(true, Some(block.height));
+                accepted = true;
             }
             CandidateSubmission::Submitted(Submission::Stale(reason)) => {
                 stats.block(block, BlockStatus::Stale, Some(reason));
@@ -246,6 +285,7 @@ async fn run_worker(
                 found.rejected(reason);
             }
         };
+        queue.settle(&candidate, accepted);
         queue.finish(block.id);
     }
 }

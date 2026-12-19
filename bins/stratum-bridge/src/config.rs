@@ -64,6 +64,8 @@ pub struct BridgeConfig {
     pub(crate) explorer_url: Option<String>,
     pub(crate) metrics_bind: Option<SocketAddr>,
     pub(crate) stats_interval: Duration,
+    /// 0 turns the developer fee off.
+    pub(crate) dev_fee_basis_points: u32,
 }
 
 impl BridgeConfig {
@@ -173,6 +175,7 @@ impl BridgeConfig {
             explorer_url: explorer_url(&cli.explorer_url)?,
             metrics_bind: cli.metrics_bind,
             stats_interval: Duration::from_secs(cli.stats_interval.max(5)),
+            dev_fee_basis_points: cli.dev_fee_percent,
         })
     }
 }

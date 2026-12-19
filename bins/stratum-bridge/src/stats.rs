@@ -71,6 +71,9 @@ pub(crate) struct BridgeInfo {
     pub(crate) min_difficulty: f64,
     pub(crate) max_difficulty: Option<f64>,
     pub(crate) share_interval: u64,
+    /// 0 when the developer fee is off.
+    pub(crate) dev_fee_percent: f64,
+    pub(crate) dev_fee_address: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -108,6 +111,8 @@ struct State {
     last_block: Option<Instant>,
     network: NetworkView,
     refused: u64,
+    /// Accepted blocks that were paid to the developer address.
+    dev_fee_blocks: u64,
 }
 
 struct Worker {
@@ -134,6 +139,8 @@ pub(crate) struct FoundBlock {
     pub(crate) worker: String,
     pub(crate) id: Hash384,
     pub(crate) height: u64,
+    /// Paid to the developer address (`address` is then that address).
+    pub(crate) dev_fee: bool,
 }
 
 struct BlockRecord {
@@ -233,6 +240,7 @@ impl Stats {
         self.with_state(|state| {
             if status == BlockStatus::Accepted {
                 state.last_block = Some(now);
+                state.dev_fee_blocks += u64::from(found.dev_fee);
             }
             state.found.count(status);
             if let Some(worker) = state.workers.get_mut(&found.login) {
