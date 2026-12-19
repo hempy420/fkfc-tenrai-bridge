@@ -1,17 +1,65 @@
-# fkfc-tenrai-bridge (a fork of Tenrai)
+# fkfc-tenrai-bridge
 
-**This repository is a fork of [Tenrai](https://github.com/Tenrai-Technologies-Official/tenrai)
-made for one thing: [fkfc-tenrai-bridge](bins/stratum-bridge/README.md), a Stratum bridge for
-solo mining Tenrai with a farm of rigs.** The node, wallet, miner and consensus code are
-upstream's, unchanged; only `bins/stratum-bridge` differs (and one end-to-end test of it in
-`bins/miner/tests`). It is not made or endorsed by Tenrai Technologies.
+**Solo mine Tenrai (TRAI) with your own rigs, the easy way.** You run a Tenrai
+node, you run this bridge next to it, and you point your rigs at it. Every
+block a rig finds is paid straight to that rig's address. It is not a pool and
+it never holds your coins.
 
-**Want to mine with it?** Download the ready-made program from the
-[releases page](https://github.com/hempy420/fkfc-tenrai-bridge/releases) and follow the
-[easy start](bins/stratum-bridge/README.md#easy-start): six short steps, no
-building. It needs a Linux computer running a Tenrai node.
+This is an independent fork of the Stratum bridge in
+[Tenrai](https://github.com/Tenrai-Technologies-Official/tenrai). It is not
+made or endorsed by Tenrai Technologies.
 
-Upstream's own README follows.
+**[Download](https://github.com/hempy420/fkfc-tenrai-bridge/releases)** ·
+**[Easy start, six steps](bins/stratum-bridge/README.md#easy-start)** ·
+**[Full guide](bins/stratum-bridge/README.md)**
+
+## Why use it instead of the official bridge
+
+- **Less set-up.** Rigs on your own network just connect: no certificates to
+  make and no trust settings on every rig.
+- **You can see what is going on.** A live screen and a web dashboard show
+  every rig, its hashrate, its shares and the blocks it found.
+- **You can change things without the command line.** Settings are on the
+  screen and in the browser, checked before they are saved.
+- **Fewer lost minutes.** Rigs keep their difficulty across reconnects, and a
+  backup node takes over when the main one is down.
+- **Nothing to build.** One program to download and run.
+- **Still solo, still yours.** Every block is paid straight to the address the
+  rig logs in with. The bridge is not a pool and never holds coins.
+
+If you run one rig on the same computer as the node, or you want encrypted
+connections everywhere, the official bridge does that already and this fork
+adds little for you.
+
+## What is different
+
+| | Official bridge | fkfc-tenrai-bridge |
+| --- | --- | --- |
+| Rigs on your network without TLS set-up | No: plain Stratum only on the bridge's own computer | Yes, with `--plain-lan`; private addresses only |
+| Live screen in the terminal | No, a scrolling log | Yes: rigs, log, settings menu, restart |
+| Change settings from the browser | No | Yes, behind an admin password, with restart |
+| Change settings without editing files | No | Yes, on the screen or the dashboard; every change is checked before it is saved |
+| Difficulty after a rig reconnects | Starts again from the start difficulty | Carries on where the rig left off |
+| If the node goes down | Mining stops until it is back | Switches to a backup node and back (`--backup-node`) |
+| Check before starting | None | `--check` tests node, sync, work and settings |
+| A block the node refuses | A log line | Also saved to a file with the reason (`--block-dir`) |
+| Why it stopped | Not said | In the log |
+| Download | Part of the Tenrai release | One static program for any 64-bit Linux |
+| Mining protocol, share checking, TLS, v2, dashboard, bans | Yes | The same code, unchanged |
+| Fee | None | 0.5%, only from miners that opt in; none otherwise |
+| Who maintains it | Tenrai Technologies | An independent fork; follows upstream releases |
+
+The mining protocol is untouched, so any miner that works with the official
+bridge works with this one in the same way. See
+[which miners can connect](bins/stratum-bridge/README.md#which-miners-can-connect).
+
+## About this repository
+
+It is a fork of the whole Tenrai repository so that it stays easy to compare
+and to bring up to date. Only `bins/stratum-bridge` differs, plus one
+end-to-end test of it in `bins/miner/tests` and a small logging hook in
+`crates/mining`. The node, wallet, miner and consensus code are upstream's,
+unchanged. Upstream's own README follows.
 
 # Tenrai
 
