@@ -4,8 +4,14 @@
 made for one thing: [fkfc-tenrai-bridge](bins/stratum-bridge/README.md), a Stratum bridge for
 solo mining Tenrai with a farm of rigs.** The node, wallet, miner and consensus code are
 upstream's, unchanged; only `bins/stratum-bridge` differs (and one end-to-end test of it in
-`bins/miner/tests`). It is not made or endorsed by Tenrai Technologies. Upstream's own README
-follows.
+`bins/miner/tests`). It is not made or endorsed by Tenrai Technologies.
+
+**Want to mine with it?** Download the ready-made program from the
+[releases page](https://github.com/hempy420/fkfc-tenrai-bridge/releases) and follow the
+[easy start](bins/stratum-bridge/README.md#easy-start): six short steps, no
+building. It needs a Linux computer running a Tenrai node.
+
+Upstream's own README follows.
 
 # Tenrai
 

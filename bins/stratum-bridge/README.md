@@ -5,6 +5,8 @@ pool, with any number of rigs. You run a Tenrai node (`tenraid`), you run this
 program next to it, and you point your rigs at it. Every block a rig finds is
 paid straight to the address that rig logs in with.
 
+**New here?** Go straight to the [easy start](#easy-start).
+
 It is a fork of the official
 [tenrai-stratum-bridge](https://github.com/Tenrai-Technologies-Official/tenrai/tree/main/bins/stratum-bridge)
 (Apache-2.0, built on upstream `v0.1.0-mainnet.20261217`). Everything the
@@ -34,10 +36,117 @@ a farm of rigs on its own network needs:
 - **Refused blocks are saved** (`--block-dir`): every block the node refuses is
   written as a small JSON file with the node's reason, for inspection.
 - **The log says why the bridge stopped** (Ctrl-C, SIGTERM, SIGHUP, SIGQUIT).
+- **A live screen** in the terminal with the rigs, the log and a settings menu.
+- **Settings and Log pages on the dashboard**, behind an admin password, so
+  settings can be changed from a browser.
 - **A developer fee** of 0.5%, taken only from miners that agree to it with the
   `devfee` password option. See [below](#developer-fee).
 
-## Quick start
+## Easy start
+
+No building needed. You need a Linux computer (any 64-bit Intel or AMD one)
+that runs a Tenrai node, and one or more mining rigs on the same home or farm
+network.
+
+1. **Run a Tenrai node and let it catch up.** Follow
+   [Tenrai's own guide](https://docs.tenrai-technologies.org/) for `tenraid`.
+   It is ready when it says it is synced.
+
+2. **Download the bridge** on the same computer and unpack it:
+
+   ```sh
+   wget https://github.com/hempy420/fkfc-tenrai-bridge/releases/download/fkfc-v0.1.0/fkfc-tenrai-bridge-0.1.0-linux-x86_64.tar.gz
+   tar -xzf fkfc-tenrai-bridge-0.1.0-linux-x86_64.tar.gz
+   cd fkfc-tenrai-bridge-0.1.0
+   ```
+
+3. **Check that it can talk to your node:**
+
+   ```sh
+   ./fkfc-tenrai-bridge --check
+   ```
+
+   The last line should be `Node OK, template OK, ready to mine`. If it says
+   the node is not synced, wait and try again.
+
+4. **Start it:**
+
+   ```sh
+   ./fkfc-tenrai-bridge --listen 0.0.0.0:28720 --plain-lan
+   ```
+
+   A live screen appears with your rigs and the log. Only computers on your
+   own network can connect; nothing is opened to the internet.
+
+5. **Point your rigs at it.** In your mining software:
+
+   | Setting | Value |
+   | --- | --- |
+   | Pool | `stratum+tcp://<IP of the bridge computer>:28720` |
+   | Wallet / user | `<your TRAI address>.<a name for the rig>` |
+   | Password | `x` |
+
+   The blocks a rig finds are paid straight to the address it logs in with.
+   The bridge never holds your coins.
+
+6. **Watch it.** On the bridge computer open `http://127.0.0.1:28771/` in a
+   browser. To see the dashboard from other computers on your network, add
+   `--api-bind 0.0.0.0:28771` to the start command.
+
+**Keeping it running.** Closing the terminal stops the bridge. Start it inside
+`screen` or `tmux`, or as a service, to keep it going; there is a
+[service example](#run-it-as-a-service) below.
+
+**Changing settings later.** Press `S` on the live screen, or use the
+dashboard's Settings page (see [Changing settings](#changing-settings)).
+
+## Which miners can connect
+
+The miner has to speak Tenrai's mining protocol
+([tenrai-mining-v1](../../protocol/tenrai-mining-v1.md)); a Stratum miner made
+for another coin will not work.
+
+| Miner | Port to open on the bridge | How |
+| --- | --- | --- |
+| A miner with plain Tenrai Stratum, on your own network | Plain LAN | `--listen 0.0.0.0:28720 --plain-lan` |
+| Tenrai's official `tenrai-miner`, on the bridge's own computer | Plain, local | nothing extra: `--stratum stratum+tcp://127.0.0.1:28720` |
+| Tenrai's official `tenrai-miner`, on another computer | Encrypted (TLS) | add `--listen-tls 0.0.0.0:28721`; the official miner refuses plain Stratum to another computer |
+| A miner using Tenrai's v2 protocol | Encrypted v2 | add `--listen-v2-tls 0.0.0.0:28722` |
+
+All of these can be open at the same time. For the encrypted ports the bridge
+makes its own certificate on the first start; the miner must be told to trust
+it, as the [official guide](UPSTREAM-README.md) describes. A real certificate
+for a domain name can be given with `--tls-cert` and `--tls-key`.
+
+**If a rig does not connect:** check the IP address and port, check that the
+rig is on the same private network (or listed in `--allow`), and look at the
+log (`L` on the screen): a refused rig is named there with the reason.
+
+## Run it as a service
+
+A systemd unit that runs the bridge inside `screen`, so the live screen can be
+opened at any time with `screen -x traibridge` as the bridge's user:
+
+```ini
+[Unit]
+Description=fkfc-tenrai-bridge
+After=network-online.target
+
+[Service]
+User=tenrai-bridge
+WorkingDirectory=/var/lib/fkfc-tenrai-bridge
+ExecStart=/usr/bin/screen -DmS traibridge /opt/fkfc-tenrai-bridge/fkfc-tenrai-bridge --config /var/lib/fkfc-tenrai-bridge/settings.json
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Without `screen`, use the program directly in `ExecStart`; it then prints its
+log to the journal.
+
+## Quick start for the command line
 
 1. **A synced node.** Mainnet `tenraid` with its mining control on
    `127.0.0.1:28702` (the default). Check with `fkfc-tenrai-bridge --check`.
