@@ -27,6 +27,7 @@ pub(crate) struct ApiState {
     pub(crate) admission: Arc<ClientAdmission>,
     pub(crate) bans: Arc<Bans>,
     pub(crate) explorer: Option<String>,
+    pub(crate) control: crate::control::Control,
 }
 
 #[derive(Serialize)]
@@ -75,11 +76,22 @@ fn router(state: ApiState, dashboard: bool) -> Router {
         .route("/v1/address/{address}/words", get(address))
         .route("/v1/blocks", get(blocks))
         .route("/v1/history", get(history))
+        .merge(crate::admin::routes())
         .with_state(state);
     let routes = if dashboard {
-        FORK_ICONS.iter().fold(routes, |routes, (path, bytes)| {
-            routes.route(path, get(move || icon(bytes)))
-        })
+        FORK_ICONS
+            .iter()
+            .fold(routes, |routes, (path, bytes)| {
+                routes.route(path, get(move || icon(bytes)))
+            })
+            .route(
+                "/admin.js",
+                get(|| text("text/javascript; charset=utf-8", ADMIN_SCRIPT)),
+            )
+            .route(
+                "/fkfc.css",
+                get(|| text("text/css; charset=utf-8", FORK_STYLE)),
+            )
     } else {
         routes
     };
@@ -87,6 +99,13 @@ fn router(state: ApiState, dashboard: bool) -> Router {
 }
 
 /// The fork's own icons: the page, its tab and its home-screen entry show these, not Tenrai's.
+const ADMIN_SCRIPT: &str = include_str!("../dashboard/admin.js");
+const FORK_STYLE: &str = include_str!("../dashboard/fkfc.css");
+
+async fn text(kind: &'static str, body: &'static str) -> impl axum::response::IntoResponse {
+    ([(axum::http::header::CONTENT_TYPE, kind)], body)
+}
+
 const FORK_ICONS: [(&str, &[u8]); 5] = [
     (
         "/fkfc-icon-32.png",

@@ -1,3 +1,4 @@
+mod admin;
 mod api;
 mod bans;
 mod candidates;
@@ -5,20 +6,26 @@ mod cidr;
 mod cli;
 mod clients;
 mod config;
+mod control;
 mod devfee;
 mod jobs;
+mod logbuf;
 mod metrics;
 mod nodes;
 mod rate_limit;
 mod report;
 mod session;
+mod settings;
 mod stats;
 mod templates;
+mod tui;
 mod vardiff;
 
 pub use cli::{Cli, parse_cli};
 pub use config::BridgeConfig;
+pub use control::{Control, Stop};
 pub use devfee::{DEFAULT_BASIS_POINTS, DEV_FEE_ADDRESS_MAINNET, parse_percent};
+pub use logbuf::LogSink;
 
 use anyhow::{Context, Result, bail};
 use candidates::CandidateQueue;
@@ -91,7 +98,21 @@ pub async fn run(config: BridgeConfig) -> Result<()> {
             .with_context(|| format!("cannot listen on {}", listener.address))?;
         listeners.push((socket, *listener));
     }
-    serve(listeners, config).await
+    serve(listeners, config, Control::default())
+        .await
+        .map(|_| ())
+}
+
+/// Like `run`, with the screen, the kept log and the settings pages; says how the run ended.
+pub async fn run_with(config: BridgeConfig, control: Control) -> Result<Stop> {
+    let mut listeners = Vec::with_capacity(config.listeners.len());
+    for listener in &config.listeners {
+        let socket = TcpListener::bind(listener.address)
+            .await
+            .with_context(|| format!("cannot listen on {}", listener.address))?;
+        listeners.push((socket, *listener));
+    }
+    serve(listeners, config, control).await
 }
 
 /// `--check`: asks the node for everything mining needs, prints what it found and serves nobody.
@@ -188,7 +209,11 @@ pub async fn check(config: &BridgeConfig) -> Result<()> {
     Ok(())
 }
 
-async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConfig) -> Result<()> {
+async fn serve(
+    listeners: Vec<(TcpListener, ListenerConfig)>,
+    config: BridgeConfig,
+    control: Control,
+) -> Result<Stop> {
     tracing::info!(
         "fkfc-tenrai-bridge {FORK_VERSION} (a fork of tenrai-stratum-bridge {})",
         env!("CARGO_PKG_VERSION")
@@ -260,12 +285,18 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
             admission: Arc::clone(&admission),
             bans: Arc::clone(&bans),
             explorer: config.explorer_url.clone(),
+            control: control.clone(),
         };
         let address = api::serve(bind, state, config.dashboard)
             .await
             .with_context(|| format!("cannot serve statistics on {bind}"))?;
         if config.dashboard {
             tracing::info!("dashboard on http://{address}/, statistics under /v1/");
+            if control.admin_enabled() {
+                tracing::info!(
+                    "settings and log pages on the dashboard, for whoever has the admin password"
+                );
+            }
         } else {
             tracing::info!("statistics on http://{address}/v1/stats");
         }
@@ -365,6 +396,15 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         );
         tokio::spawn(accept(listener, protocol, transport, Arc::clone(&bridge)));
     }
+    let screen = control.screen.then(|| {
+        let screen = tui::Screen {
+            control: control.clone(),
+            stats: Arc::clone(&bridge.stats),
+            admission: Arc::clone(&bridge.admission),
+            bans: Arc::clone(&bridge.bans),
+        };
+        std::thread::spawn(move || screen.run())
+    });
     let reporter = Arc::clone(&bridge);
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(TALLY_EVERY);
@@ -388,9 +428,29 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
                 bridge.stop.send_replace(true);
                 tokio::time::sleep(STOP_GRACE).await;
                 bridge.found.log();
-                return Ok(());
+                close_screen(&control, screen).await;
+                return Ok(Stop::Stopped);
+            }
+            stop = control.requested() => {
+                match stop {
+                    Stop::Restart => tracing::info!("stopping: restart asked for on a settings page"),
+                    Stop::Stopped => tracing::info!("stopping: quit on the screen"),
+                }
+                bridge.stop.send_replace(true);
+                tokio::time::sleep(STOP_GRACE).await;
+                bridge.found.log();
+                close_screen(&control, screen).await;
+                return Ok(stop);
             }
         }
+    }
+}
+
+/// Has the screen give the terminal back before the program ends or starts again.
+async fn close_screen(control: &Control, screen: Option<std::thread::JoinHandle<()>>) {
+    control.close();
+    if let Some(screen) = screen {
+        let _ = tokio::task::spawn_blocking(move || screen.join()).await;
     }
 }
 

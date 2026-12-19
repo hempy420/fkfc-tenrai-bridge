@@ -17,15 +17,17 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/dashboard.css" />
+    <link rel="stylesheet" href="/fkfc.css" />
     <script src="/common.js" defer></script>
     <script src="/qr.js" defer></script>
+    <script src="/admin.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
 
   <body>
     <header class="appbar">
       <div class="wrap appbar__in">
-        <a class="brand" href="#/" aria-label="Bridge overview"><img id="brand-icon" src="/fkfc-icon-64.png" alt="FKFC" width="34" height="34" /><strong id="brand-title">FKFC Tenrai Bridge</strong><span class="brand__name">independent fork</span></a>
+        <a class="brand" href="#/" aria-label="Bridge overview"><img class="brand__icon" src="/fkfc-icon-64.png" alt="FKFC" width="34" height="34" /><strong class="brand__title">FKFC Tenrai Bridge</strong><span class="brand__name">independent fork</span></a>
         <div class="search" role="search">
           <form id="search" novalidate>
             <label class="visually-hidden" for="address">Mining address</label>
@@ -47,6 +49,8 @@
           <a href="#/" data-page="home">Overview</a>
           <a href="#/miner" data-page="miner">Your miner</a>
           <a href="#/connect" data-page="connect">Connect</a>
+          <a href="#/log" data-page="log">Log</a>
+          <a href="#/settings" data-page="settings">Settings</a>
         </div>
       </nav>
     </header>
@@ -221,6 +225,66 @@
         <section class="part" aria-labelledby="example-heading">
           <div class="section-title"><h2 id="example-heading">Example</h2></div>
           <div class="command-row"><code class="command" id="command"></code><span id="command-copy"></span></div>
+        </section>
+      </div>
+      <div class="page" id="page-log" hidden>
+        <section class="part" aria-labelledby="log-heading">
+          <div class="section-title"><h2 id="log-heading">Log</h2></div>
+        <p class="notice" id="log-off" hidden>
+          The log page is switched off. To switch it on, put a password of at least 8 characters in a file that only the bridge's user can read,
+          start the bridge with <code>--admin-password-file</code> and that file, and come back here.
+        </p>
+        <form id="log-login">
+          <div class="admin-form" id="log-gate" hidden>
+            <div class="admin-row">
+              <label for="log-password">Admin password</label>
+              <div><input class="admin-input" id="log-password" type="password" autocomplete="current-password" /></div>
+              <p class="admin-help">Kept for this browser tab only. Use it on a network you trust: this page is not encrypted.</p>
+            </div>
+            <div class="admin-actions"><button type="submit" class="page-button">Open</button></div>
+            <p class="admin-message" id="log-gate-note" hidden></p>
+          </div>
+        </form>
+          <div id="log-content" hidden>
+            <div class="admin-actions"><button type="button" class="page-button" id="log-refresh">Refresh</button><span class="muted">The newest lines, refreshed with the page.</span></div>
+            <p class="admin-message" id="log-note" hidden></p>
+            <pre class="admin-log" id="log-lines"></pre>
+          </div>
+        </section>
+      </div>
+
+      <div class="page" id="page-settings" hidden>
+        <section class="part" aria-labelledby="settings-heading">
+          <div class="section-title"><h2 id="settings-heading">Settings</h2></div>
+        <p class="notice" id="settings-off" hidden>
+          Changing settings here is switched off. To switch it on, put a password of at least 8 characters in a file that only the bridge's user can read,
+          start the bridge with <code>--admin-password-file</code> and that file, and come back here.
+        </p>
+        <form id="settings-login">
+          <div class="admin-form" id="settings-gate" hidden>
+            <div class="admin-row">
+              <label for="settings-password">Admin password</label>
+              <div><input class="admin-input" id="settings-password" type="password" autocomplete="current-password" /></div>
+              <p class="admin-help">Kept for this browser tab only. Use it on a network you trust: this page is not encrypted.</p>
+            </div>
+            <div class="admin-actions"><button type="submit" class="page-button">Open</button></div>
+            <p class="admin-message" id="settings-gate-note" hidden></p>
+          </div>
+        </form>
+          <div id="settings-content" hidden>
+            <p class="notice">
+              Changes are checked, saved to <code id="settings-file"></code> and used after a restart of the bridge.
+              A restart takes a few seconds; rigs reconnect by themselves.
+            </p>
+            <p class="admin-message" id="settings-note" hidden></p>
+            <div id="settings-groups"></div>
+            <div class="admin-actions">
+              <button type="button" class="page-button" id="settings-save" disabled>Save</button>
+              <button type="button" class="page-button" id="settings-save-restart" disabled>Save and restart</button>
+              <button type="button" class="page-button" id="settings-restart">Restart now</button>
+              <button type="button" class="page-button" id="settings-lock">Lock this page</button>
+            </div>
+          </div>
         </section>
       </div>
     </main>

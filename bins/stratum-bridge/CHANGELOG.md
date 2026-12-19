@@ -11,6 +11,15 @@ protocols and the node contract are upstream's.
 
 ### Added
 
+- A live screen when started in a terminal: figures, rigs and log, with a
+  settings page (`S`), the log (`L`), restart (`R`) and quit (`Q`);
+  `--no-screen` turns it off.
+- Settings and Log pages on the dashboard, behind `--admin-password-file`.
+  Changes are checked like a start checks them, saved to the settings file and
+  used after a restart, which the pages can do (`POST /v1/settings`,
+  `POST /v1/restart`, `GET /v1/log`).
+- The newest 2,000 log lines are kept in memory for those pages.
+
 - `--plain-lan`: a plain `--listen` address may be a private LAN address.
   Miners are accepted from private addresses only, or from the ranges of
   `--allow`. Public listen addresses are refused.

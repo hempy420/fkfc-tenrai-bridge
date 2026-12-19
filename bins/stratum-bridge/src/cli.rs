@@ -244,6 +244,20 @@ pub struct Cli {
     pub log_file: Option<PathBuf>,
     #[arg(long)]
     pub no_color: bool,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Lets the dashboard change settings and show the log, for whoever gives the password in this file; off unless given"
+    )]
+    pub admin_password_file: Option<PathBuf>,
+    #[arg(
+        long,
+        help = "Do not take over the terminal with the live screen; just print the log"
+    )]
+    pub no_screen: bool,
+    /// The settings file that was read, for the settings pages.
+    #[arg(skip)]
+    pub settings_file: Option<PathBuf>,
 }
 
 fn network(value: &str) -> Result<AddressNetwork, String> {
@@ -271,9 +285,9 @@ pub fn parse_cli(args: Vec<OsString>) -> anyhow::Result<Cli> {
             None => return Ok(cli),
         },
     };
-    Ok(Cli::try_parse_from(tenrai_mining::config::merge(
-        args, &path,
-    )?)?)
+    let mut cli = Cli::try_parse_from(tenrai_mining::config::merge(args, &path)?)?;
+    cli.settings_file = Some(path);
+    Ok(cli)
 }
 
 fn default_config() -> Option<PathBuf> {

@@ -70,6 +70,37 @@ password: the address list decides who may mine. Without `--allow` that is
 every private address; name your rigs' network to narrow it, and never forward
 the port from the internet.
 
+## The screen
+
+Started in a terminal, the bridge shows a live screen: the figures, the table
+of rigs and the newest log lines. `S` opens the settings, `L` the whole log,
+`R` restarts the bridge, `Q` stops it (both ask first), `Esc` goes back.
+`--no-screen` prints the plain log instead, and so does any start without a
+terminal, such as a service. To have the screen for a service, run the bridge
+inside `screen` or `tmux` and attach to it when you want to look.
+
+## Changing settings
+
+Settings live in the settings file, a JSON file with one entry per option. The
+screen (`S`) and the dashboard's **Settings** page both edit it:
+
+- A change is checked the same way a start checks it, so a wrong value is
+  refused with the reason and nothing is saved.
+- A saved change is used from the next start. Both pages offer the restart; it
+  takes a few seconds and rigs reconnect by themselves.
+- An option given on the command line wins over the file, so the pages show it
+  locked. Keep on the command line only what must not be changed from a page.
+- Files, passwords and the dashboard's own address are not on the pages; edit
+  the settings file for those.
+
+**The dashboard pages need an admin password** and are off without one. Put a
+password of at least 8 characters in a file only the bridge's user can read
+and start the bridge with `--admin-password-file <FILE>`. The dashboard's
+**Settings** and **Log** pages then ask for it. Ten wrong passwords lock the
+pages for five minutes. The dashboard is plain HTTP: use the pages on a network
+you trust, or put a TLS proxy in front, and do not open the dashboard to the
+internet with the admin password set.
+
 ## What the fork adds to the options
 
 | Option | Default | Meaning |
@@ -78,6 +109,8 @@ the port from the internet.
 | `--backup-node <HOST[:PORT]>` | | Mining control of a backup node, or its URL; repeatable, used in this order |
 | `--block-dir <DIR>` | off | Folder for blocks the node refuses, at most 200 files |
 | `--check` | | Check the node, a template, the backup nodes and the settings, print the result and exit |
+| `--admin-password-file <FILE>` | off | Turns on the dashboard's Settings and Log pages for whoever gives the password in this file |
+| `--no-screen` | off | Print the log instead of showing the live screen in a terminal |
 | `--dev-fee-percent <P>` | 0.5 | The developer fee for miners that agree to it (`devfee` in the password), 0 to 5; `0` turns it off for all |
 
 `tenrai_bridge_dev_fee_blocks_total` is added to the Prometheus metrics, the

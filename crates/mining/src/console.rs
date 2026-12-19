@@ -7,9 +7,9 @@ use std::{
     time::Duration,
 };
 pub use tenrai_platform::hold_window;
+pub use tracing_subscriber::fmt::writer::BoxMakeWriter;
 use tracing_subscriber::{
-    EnvFilter, fmt, fmt::time::ChronoLocal, fmt::writer::BoxMakeWriter, layer::SubscriberExt,
-    util::SubscriberInitExt,
+    EnvFilter, fmt, fmt::time::ChronoLocal, layer::SubscriberExt, util::SubscriberInitExt,
 };
 
 pub const TALLY_EVERY: Duration = Duration::from_secs(5);
@@ -156,6 +156,17 @@ pub struct LogOptions<'a> {
 
 /// `RUST_LOG`, when set, replaces the filter built from `targets` and `debug`.
 pub fn init(options: LogOptions<'_>) -> io::Result<()> {
+    let writer = if options.stderr {
+        BoxMakeWriter::new(io::stderr)
+    } else {
+        BoxMakeWriter::new(io::stdout)
+    };
+    init_to(options, writer)
+}
+
+/// Like `init`, with the console lines going to `writer`: a program with a screen of its own
+/// keeps them there. Colours still follow whether the real console is a terminal.
+pub fn init_to(options: LogOptions<'_>, writer: BoxMakeWriter) -> io::Result<()> {
     let level = if options.debug { "debug" } else { "info" };
     let directives = options
         .targets
@@ -170,11 +181,6 @@ pub fn init(options: LogOptions<'_>) -> io::Result<()> {
         io::stdout().is_terminal()
     };
     let color = options.color && terminal && enable_ansi();
-    let writer = if options.stderr {
-        BoxMakeWriter::new(io::stderr)
-    } else {
-        BoxMakeWriter::new(io::stdout)
-    };
     let console = fmt::layer()
         .with_target(options.debug)
         .with_timer(timer(options.debug))

@@ -4,7 +4,7 @@ const REFRESH_MS = 10000;
 const HISTORY_MS = 60000;
 const ADDRESS = /^[a-z0-9]{8,128}$/;
 const SAVED = "tenrai-bridge-address";
-const PAGES = ["home", "miner", "connect"];
+const PAGES = ["home", "miner", "connect", "log", "settings"];
 
 const lists = {
   blocks: { page: 0, rows: [], body: "block-rows", render: overviewBlock },
@@ -27,6 +27,8 @@ let explorer = null;
 function route() {
   const path = location.hash.replace(/^#/, "");
   if (path === "/connect") return { page: "connect" };
+  if (path === "/log") return { page: "log" };
+  if (path === "/settings") return { page: "settings" };
   if (path === "/miner" || path.startsWith("/miner/")) {
     let address = "";
     try {
@@ -57,6 +59,7 @@ function show() {
   shown = where;
   generation += 1;
   paused = null;
+  adminShow(target.page);
   refresh(target, generation);
 }
 
@@ -74,6 +77,7 @@ async function refresh(target, run) {
     if (target.page === "home") await showHome(summary);
     if (target.page === "miner") await showMiner(target.address);
     if (target.page === "connect") showConnect(summary.stratum);
+    adminRefresh(target.page);
     live(true);
   } catch {
     live(false);
@@ -115,12 +119,6 @@ function connections(summary) {
 
 // Says on every page which program this is: a fork, with its own version and the upstream one.
 function showFork(summary) {
-  const title = byId("brand-title");
-  title.style.fontSize = "1.02rem";
-  title.style.letterSpacing = "0.01em";
-  title.style.color = "var(--text)";
-  byId("brand-icon").style.borderRadius = "8px";
-  byId("fork-note").style.marginBottom = "1.25rem";
   const version = summary.fork_version ? ` ${summary.fork_version}` : "";
   const upstream = summary.version ? ` (built on tenrai-stratum-bridge ${summary.version})` : "";
   byId("fork-version").textContent = version;

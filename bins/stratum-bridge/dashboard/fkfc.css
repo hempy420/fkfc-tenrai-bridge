@@ -1,0 +1,140 @@
+/* Styles of this fork's own pages: the settings and the log. */
+
+.admin-form,
+.admin-group {
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+
+.admin-group h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+
+.admin-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+  gap: 0.35rem 1.25rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--divider);
+}
+
+.admin-row label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.admin-help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+
+.admin-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+textarea.admin-input {
+  min-height: 4.2rem;
+  font-family: var(--mono);
+  resize: vertical;
+}
+
+.admin-input:focus {
+  border-color: var(--edge);
+  box-shadow: var(--ring);
+  outline: none;
+}
+
+.admin-input:disabled {
+  opacity: 0.55;
+}
+
+.admin-check {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ok);
+}
+
+.admin-changed {
+  border-color: var(--warn-edge);
+  background: var(--warn-soft);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.admin-message {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.admin-message.good {
+  border-color: var(--ok-edge);
+  background: var(--ok-soft);
+}
+
+.admin-message.bad {
+  border-color: var(--no-edge);
+  background: var(--no-soft);
+}
+
+.admin-message.warn {
+  border-color: var(--warn-edge);
+  background: var(--warn-soft);
+}
+
+.admin-log {
+  max-height: 70vh;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  overflow: auto;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.brand__icon {
+  border-radius: 8px;
+}
+
+.brand__title {
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+#fork-note {
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .admin-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
