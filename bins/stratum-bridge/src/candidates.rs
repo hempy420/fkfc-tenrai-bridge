@@ -1,10 +1,12 @@
 use crate::{
     devfee::DevFee,
     jobs::Job,
+    nodes::{Nodes, name},
     stats::{BlockStatus, FoundBlock, Stats},
 };
 use std::{
     collections::{BTreeSet, VecDeque},
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -12,7 +14,7 @@ use std::{
 };
 use tenrai_mining::{
     console::Tally,
-    node::{NodeClient, Submission},
+    node::Submission,
 };
 use tenrai_primitives::Hash384;
 use tenrai_traidag::WorkHeader;
@@ -81,6 +83,7 @@ pub(crate) struct CandidateQueue {
     found: Arc<Tally>,
     stats: Arc<Stats>,
     devfee: Option<Arc<DevFee>>,
+    block_dir: Option<PathBuf>,
 }
 
 struct Candidate {
@@ -108,13 +111,14 @@ pub(crate) enum CandidateEnqueue {
 
 impl CandidateQueue {
     pub(crate) fn start(
-        node: NodeClient,
+        nodes: Arc<Nodes>,
         found: Arc<Tally>,
         stats: Arc<Stats>,
         registration_height: Arc<AtomicU64>,
         workers: usize,
         capacity: usize,
         devfee: Option<Arc<DevFee>>,
+        block_dir: Option<PathBuf>,
     ) -> Arc<Self> {
         let queue = Arc::new(Self {
             waiting: Waiting::new(capacity),
@@ -122,11 +126,12 @@ impl CandidateQueue {
             found: Arc::clone(&found),
             stats: Arc::clone(&stats),
             devfee,
+            block_dir,
         });
         for _ in 0..workers {
             tokio::spawn(run_worker(
                 Arc::clone(&queue),
-                node.clone(),
+                Arc::clone(&nodes),
                 Arc::clone(&found),
                 Arc::clone(&stats),
                 Arc::clone(&registration_height),
@@ -241,7 +246,7 @@ impl CandidateState {
 
 async fn run_worker(
     queue: Arc<CandidateQueue>,
-    node: NodeClient,
+    nodes: Arc<Nodes>,
     found: Arc<Tally>,
     stats: Arc<Stats>,
     registration_height: Arc<AtomicU64>,
@@ -251,7 +256,7 @@ async fn run_worker(
         let block = &candidate.found;
         let mut accepted = false;
         let answer = submit(
-            &node,
+            &nodes,
             &candidate.header,
             candidate.job.body(),
             candidate.job.registration_window_end(),
@@ -281,12 +286,54 @@ async fn run_worker(
                 found.stale();
             }
             CandidateSubmission::Submitted(Submission::Rejected(reason)) => {
+                if let Some(folder) = &queue.block_dir {
+                    save_refused(folder, &candidate, &reason);
+                }
                 stats.block(block, BlockStatus::Rejected, Some(reason.clone()));
                 found.rejected(reason);
             }
         };
         queue.settle(&candidate, accepted);
         queue.finish(block.id);
+    }
+}
+
+/// At most this many refused blocks are kept; a node that refuses everything cannot fill the disk.
+const MAX_SAVED_BLOCKS: usize = 200;
+
+/// Writes a refused block as `<height>-<id>.json`: what the node was sent and why it said no.
+fn save_refused(folder: &Path, candidate: &Candidate, reason: &str) {
+    let block = &candidate.found;
+    let saved = (|| -> std::io::Result<Option<PathBuf>> {
+        std::fs::create_dir_all(folder)?;
+        if std::fs::read_dir(folder)?.count() >= MAX_SAVED_BLOCKS {
+            return Ok(None);
+        }
+        let id = block.id.to_hex();
+        let path = folder.join(format!("{}-{}.json", block.height, &id[..16]));
+        let document = serde_json::json!({
+            "block_id": id,
+            "height": block.height,
+            "worker": block.worker,
+            "address": block.address,
+            "dev_fee": block.dev_fee,
+            "reason": reason,
+            "header_hex": hex::encode(candidate.header.encode()),
+            "body_hex": hex::encode(candidate.job.body().encode()),
+        });
+        std::fs::write(&path, format!("{document:#}\n"))?;
+        Ok(Some(path))
+    })();
+    match saved {
+        Ok(Some(path)) => tracing::info!("refused block saved as {}", path.display()),
+        Ok(None) => tracing::debug!(
+            "refused block not saved: {} holds {MAX_SAVED_BLOCKS} already",
+            folder.display()
+        ),
+        Err(error) => tracing::warn!(
+            "cannot save a refused block in {}: {error}",
+            folder.display()
+        ),
     }
 }
 
@@ -345,7 +392,7 @@ fn submission_decision(
 }
 
 async fn submit(
-    node: &NodeClient,
+    nodes: &Nodes,
     header: &WorkHeader,
     body: &tenrai_traidag::WorkBody,
     registration_window_end: u64,
@@ -357,9 +404,21 @@ async fn submit(
         if !retry.registration_window_open(registration_height.load(Ordering::Acquire)) {
             return CandidateSubmission::Expired;
         }
-        match submission_decision(node.submit(header, body).await) {
+        match submission_decision(nodes.current().submit(header, body).await) {
             SubmissionDecision::Terminal(answer) => return CandidateSubmission::Submitted(answer),
             SubmissionDecision::Retry(error) => {
+                // The node in use did not answer: the block is offered to the other nodes before
+                // the next try.
+                for other in nodes.others() {
+                    if let Ok(answer) = other.submit(header, body).await {
+                        tracing::info!(
+                            "node {} did not take a block ({error}); node {} answered",
+                            name(nodes.current()),
+                            name(other)
+                        );
+                        return CandidateSubmission::Submitted(answer);
+                    }
+                }
                 match retry.after_failure(registration_height.load(Ordering::Acquire)) {
                     RetryDecision::Retry { attempt, delay } => {
                         tracing::debug!(

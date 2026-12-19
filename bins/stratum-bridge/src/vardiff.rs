@@ -5,6 +5,9 @@ use tenrai_primitives::params::mining::{
     VARDIFF_TOLERANCE_PERCENT,
 };
 
+/// A session's difficulty is remembered for the worker once this many of its shares were checked.
+const REMEMBER_AFTER_SHARES: u64 = 8;
+
 #[derive(Clone, Debug)]
 pub struct VardiffSettings {
     pub start: ShareDifficulty,
@@ -25,6 +28,8 @@ pub(crate) struct Vardiff {
     since: Instant,
     shares: f64,
     work: f64,
+    /// Verified shares of the whole session.
+    counted: u64,
 }
 
 impl VardiffSettings {
@@ -51,7 +56,23 @@ impl Vardiff {
             since: now,
             shares: 0.0,
             work: 0.0,
+            counted: 0,
         }
+    }
+
+    /// Starts a reconnecting worker at the difficulty its last session ended on.
+    pub(crate) fn resume(&mut self, difficulty: &ShareDifficulty, now: Instant) {
+        if self.fixed {
+            return;
+        }
+        self.wanted = self.settings.clamp(difficulty);
+        self.difficulty = self.wanted.clone().min(self.ceiling.clone());
+        self.restart(now);
+    }
+
+    /// The difficulty worth keeping for the worker's next session: only one that shares measured.
+    pub(crate) fn settled(&self) -> Option<&ShareDifficulty> {
+        (!self.fixed && self.counted >= REMEMBER_AFTER_SHARES).then_some(&self.wanted)
     }
 
     pub(crate) fn difficulty(&self) -> &ShareDifficulty {
@@ -95,6 +116,7 @@ impl Vardiff {
     ) -> Option<ShareDifficulty> {
         self.shares += 1.0;
         self.work += weight.as_f64();
+        self.counted = self.counted.saturating_add(1);
         self.retarget(now)
     }
 

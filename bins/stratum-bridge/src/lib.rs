@@ -8,6 +8,7 @@ mod config;
 mod devfee;
 mod jobs;
 mod metrics;
+mod nodes;
 mod rate_limit;
 mod report;
 mod session;
@@ -27,6 +28,7 @@ use config::ListenerConfig;
 use session::Transport;
 use stats::{BridgeInfo, ListenerInfo, Stats};
 use std::{
+    collections::BTreeMap,
     net::IpAddr,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -51,6 +53,8 @@ const PASSWORD_DOMAIN: &[u8] = b"TRAI_STRATUM_PASSWORD_V1";
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 const FULL_WARNING_EVERY: Duration = Duration::from_secs(60);
 const STOP_GRACE: Duration = Duration::from_millis(300);
+const REMEMBERED_WORKERS: usize = 4_096;
+const REMEMBERED_FOR: Duration = Duration::from_secs(24 * 3600);
 
 struct Bridge {
     network: AddressNetwork,
@@ -71,6 +75,8 @@ struct Bridge {
     stats: Arc<Stats>,
     vardiff: VardiffSettings,
     devfee: Option<Arc<devfee::DevFee>>,
+    /// The difficulty each worker's last session ended on, for its next one.
+    remembered: Mutex<BTreeMap<String, (ShareDifficulty, Instant)>>,
     full_warned: Mutex<Option<Instant>>,
     stop: watch::Sender<bool>,
 }
@@ -86,6 +92,78 @@ pub async fn run(config: BridgeConfig) -> Result<()> {
     serve(listeners, config).await
 }
 
+/// `--check`: asks the node for everything mining needs, prints what it found and serves nobody.
+pub async fn check(config: &BridgeConfig) -> Result<()> {
+    const PATIENCE: Duration = Duration::from_secs(10);
+    let node = NodeClient::new(&config.node)?;
+    let address = nodes::name(&node);
+    let info = tokio::time::timeout(PATIENCE, node.info())
+        .await
+        .map_err(|_| anyhow::anyhow!("node {address} did not answer in 10 s"))?
+        .with_context(|| format!("node {address} gave no answer to work with"))?;
+    let chain = NodeChain {
+        network: info.network,
+        chain_id: info.chain_id.hash(),
+        height: info.finalized.height,
+    };
+    if let Some(pinned) = config.chain_id
+        && pinned != chain.chain_id
+    {
+        bail!("node {address} serves chain {}, not --chain-id {pinned}", chain.chain_id);
+    }
+    println!(
+        "Node {address}: tenraid {}, {} chain {}, height {}",
+        info.node_version, chain.network, chain.chain_id, chain.height
+    );
+    let sync = node.sync().await.context("the node did not say whether it is synced")?;
+    if !sync.synced {
+        bail!(
+            "the node is not synced yet ({}); miners get work once it is",
+            tenrai_mining::node::sync_progress(&sync)
+        );
+    }
+    println!("Synced, {} peers", sync.peers);
+    let payout = tenrai_primitives::Address::new(tenrai_traidag::RewardLock::key_mldsa65([0; 40])?);
+    let template = tokio::time::timeout(PATIENCE, node.mining_template(&chain, &payout, ""))
+        .await
+        .map_err(|_| anyhow::anyhow!("the node gave no template in 10 s"))?
+        .context("the node gave no template")?;
+    println!(
+        "Template OK: registration height {}, network difficulty {}",
+        template.registration_height(),
+        format_difficulty(&tenrai_mining::stratum::difficulty_of(&template.target()))
+    );
+    for backup in &config.backup_nodes {
+        let client = NodeClient::new(backup)?;
+        let state = match tokio::time::timeout(PATIENCE, client.sync()).await {
+            Ok(Ok(status)) if status.synced => "synced".to_owned(),
+            Ok(Ok(status)) => format!("not synced ({})", tenrai_mining::node::sync_progress(&status)),
+            Ok(Err(error)) => format!("no answer: {error}"),
+            Err(_) => "no answer in 10 s".to_owned(),
+        };
+        println!("Backup node {}: {state}", nodes::name(&client));
+    }
+    match devfee::DevFee::for_network(chain.network.address_network(), config.dev_fee_basis_points)? {
+        Some(fee) => println!(
+            "Developer fee {} %: one accepted block in {} of each payout address goes to {}",
+            fee.percent(),
+            fee.every(),
+            fee.address()
+        ),
+        None => println!("Developer fee off"),
+    }
+    for listener in &config.listeners {
+        println!(
+            "Would listen on {} ({}{})",
+            listener.address,
+            listener.protocol.label(),
+            if listener.tls { ", TLS" } else if listener.web { ", WebSocket" } else { ", plain" }
+        );
+    }
+    println!("Node OK, template OK, ready to mine");
+    Ok(())
+}
+
 async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConfig) -> Result<()> {
     tracing::info!("tenrai-stratum-bridge {}", env!("CARGO_PKG_VERSION"));
     let node = NodeClient::new(&config.node)?;
@@ -97,6 +175,19 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         chain.chain_id,
         chain.height
     );
+    let mut clients = vec![node.clone()];
+    for backup in &config.backup_nodes {
+        clients.push(NodeClient::new(backup)?);
+    }
+    let nodes = nodes::Nodes::new(clients);
+    if nodes.has_backups() {
+        let backups: Vec<_> = nodes.all()[1..].iter().map(nodes::name).collect();
+        tracing::info!(
+            "backup nodes, used in this order while the main node is down or not synced: {}",
+            backups.join(", ")
+        );
+        tokio::spawn(Arc::clone(&nodes).watch(chain.chain_id));
+    }
     let admission = ClientAdmission::new(
         ClientLimits {
             total: config.max_clients,
@@ -116,7 +207,7 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         devfee.as_deref(),
     )?));
     let templates = TemplateAllocator::start(TemplateSource {
-        node: node.clone(),
+        nodes: Arc::clone(&nodes),
         chain,
         tenq_mode: config.tenq_mode,
         tenq_prefetch: config.tenq_prefetch,
@@ -125,7 +216,7 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
     tokio::spawn(report::follow_network(
         Arc::clone(&stats),
         templates.latest(),
-        node.clone(),
+        Arc::clone(&nodes),
     ));
     tokio::spawn(report::log_every(
         config.stats_interval,
@@ -167,13 +258,14 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
     }
     let found = Arc::new(Tally::new(Finds::Blocks));
     let candidates = CandidateQueue::start(
-        node.clone(),
+        Arc::clone(&nodes),
         Arc::clone(&found),
         Arc::clone(&stats),
         templates.registration_height_source(),
         config.candidate_concurrency,
         config.candidate_queue,
         devfee.clone(),
+        config.block_dir.clone(),
     );
     let verification_per_minute = config
         .vardiff
@@ -209,6 +301,7 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
         stats,
         vardiff: config.vardiff.clone(),
         devfee: devfee.clone(),
+        remembered: Mutex::new(BTreeMap::new()),
         full_warned: Mutex::new(None),
         stop: watch::channel(false).0,
     });
@@ -258,8 +351,8 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
                     bail!("template allocator stopped: {reason}");
                 }
             }
-            _ = tenrai_platform::stop_requested() => {
-                tracing::info!("stopping");
+            reason = stop_reason() => {
+                tracing::info!("stopping: {reason}");
                 bridge.stop.send_replace(true);
                 tokio::time::sleep(STOP_GRACE).await;
                 bridge.found.log();
@@ -267,6 +360,33 @@ async fn serve(listeners: Vec<(TcpListener, ListenerConfig)>, config: BridgeConf
             }
         }
     }
+}
+
+/// Waits for a stop signal and says which one came, so the log shows why the bridge stopped.
+#[cfg(unix)]
+async fn stop_reason() -> &'static str {
+    use tokio::signal::unix::{SignalKind, signal};
+    let (Ok(mut terminate), Ok(mut interrupt), Ok(mut hangup), Ok(mut quit)) = (
+        signal(SignalKind::terminate()),
+        signal(SignalKind::interrupt()),
+        signal(SignalKind::hangup()),
+        signal(SignalKind::quit()),
+    ) else {
+        let _ = tenrai_platform::stop_requested().await;
+        return "a stop signal";
+    };
+    tokio::select! {
+        _ = terminate.recv() => "SIGTERM (systemd, or kill)",
+        _ = interrupt.recv() => "Ctrl-C (SIGINT)",
+        _ = hangup.recv() => "SIGHUP (the terminal closed)",
+        _ = quit.recv() => "SIGQUIT",
+    }
+}
+
+#[cfg(not(unix))]
+async fn stop_reason() -> &'static str {
+    let _ = tenrai_platform::stop_requested().await;
+    "Ctrl-C"
 }
 
 async fn accept(
@@ -357,6 +477,34 @@ impl Bridge {
             Refusal::PerIp => tracing::debug!("{peer} refused: --max-clients-per-ip reached"),
             Refusal::TooFast => tracing::debug!("{peer} refused: reconnecting too fast"),
         }
+    }
+
+    /// Keeps the difficulty a worker's session ended on.
+    fn remember(&self, login: &str, difficulty: &ShareDifficulty) {
+        let Ok(mut remembered) = self.remembered.lock() else {
+            return;
+        };
+        let now = Instant::now();
+        if remembered.len() >= REMEMBERED_WORKERS && !remembered.contains_key(login) {
+            remembered.retain(|_, (_, at)| now.duration_since(*at) < REMEMBERED_FOR);
+            if remembered.len() >= REMEMBERED_WORKERS {
+                let oldest = remembered
+                    .iter()
+                    .min_by_key(|(_, (_, at))| *at)
+                    .map(|(login, _)| login.clone());
+                if let Some(oldest) = oldest {
+                    remembered.remove(&oldest);
+                }
+            }
+        }
+        remembered.insert(login.to_owned(), (difficulty.clone(), now));
+    }
+
+    /// The difficulty the worker's last session ended on, within the last day.
+    fn recall(&self, login: &str) -> Option<ShareDifficulty> {
+        let remembered = self.remembered.lock().ok()?;
+        let (difficulty, at) = remembered.get(login)?;
+        (at.elapsed() < REMEMBERED_FOR).then(|| difficulty.clone())
     }
 
     fn password_matches(&self, given: &str) -> bool {

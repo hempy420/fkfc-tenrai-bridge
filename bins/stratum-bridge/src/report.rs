@@ -2,11 +2,11 @@ use crate::{
     bans::Bans,
     clients::ClientAdmission,
     jobs::Job,
+    nodes::Nodes,
     stats::{NetworkView, ProtocolView, Stats, Summary, WorkerView},
 };
 use std::{sync::Arc, time::Duration};
 use tenrai_mining::{
-    node::NodeClient,
     stratum::{difficulty_of, format_scaled},
 };
 use tokio::{
@@ -21,7 +21,7 @@ const HEADER: &str = "  worker          address                    hashrate    d
 pub(crate) async fn follow_network(
     stats: Arc<Stats>,
     latest: Arc<RwLock<Option<Job>>>,
-    node: NodeClient,
+    nodes: Arc<Nodes>,
 ) {
     let mut ticker = interval(NETWORK_REFRESH);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -32,7 +32,8 @@ pub(crate) async fn follow_network(
             .await
             .as_ref()
             .map(|job| (job.anchor_height(), difficulty_of(&job.target()).as_f64()));
-        let hashrate = node
+        let hashrate = nodes
+            .current()
             .rates()
             .await
             .ok()

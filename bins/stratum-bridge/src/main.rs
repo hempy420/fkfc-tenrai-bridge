@@ -31,6 +31,7 @@ async fn main() -> ExitCode {
         return console::failure_exit();
     }
     let result = match BridgeConfig::from_cli(&cli) {
+        Ok(config) if cli.check => tenrai_stratum_bridge::check(&config).await,
         Ok(config) => tenrai_stratum_bridge::run(config).await,
         Err(error) => Err(error),
     };

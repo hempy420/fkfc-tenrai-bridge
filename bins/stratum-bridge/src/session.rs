@@ -407,6 +407,11 @@ where
             self.vardiff.fix(difficulty);
         }
         let miner = Miner::new(payout.lock(), address, worker);
+        if difficulty.is_none()
+            && let Some(known) = self.bridge.recall(&miner.login)
+        {
+            self.vardiff.resume(&known, Instant::now());
+        }
         let agent = match self.agent.as_str() {
             "" => String::new(),
             agent => format!(" ({agent})"),
@@ -478,6 +483,9 @@ impl<S> Drop for Session<'_, S> {
                     && let Some(fee) = &self.bridge.devfee
                 {
                     fee.release_turn(&miner.address);
+                }
+                if let Some(difficulty) = self.vardiff.settled() {
+                    self.bridge.remember(&miner.login, difficulty);
                 }
                 self.bridge.stats.disconnected(&miner.login);
                 tracing::info!("worker {} disconnected{reason}", miner.label);

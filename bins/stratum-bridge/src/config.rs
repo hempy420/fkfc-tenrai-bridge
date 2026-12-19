@@ -42,6 +42,8 @@ pub(crate) struct ListenerConfig {
 
 pub struct BridgeConfig {
     pub(crate) node: String,
+    /// Used in this order while the main node is down or not synced.
+    pub(crate) backup_nodes: Vec<String>,
     pub(crate) chain_id: Option<Hash384>,
     pub(crate) listeners: Vec<ListenerConfig>,
     pub(crate) tls_v1: Option<TlsAcceptor>,
@@ -52,6 +54,7 @@ pub struct BridgeConfig {
     pub(crate) max_clients: u32,
     pub(crate) max_clients_per_ip: u32,
     pub(crate) tag: Option<String>,
+    pub(crate) block_dir: Option<PathBuf>,
     pub(crate) tenq_mode: TenQMode,
     pub(crate) tenq_prefetch: bool,
     pub(crate) vardiff: VardiffSettings,
@@ -86,10 +89,24 @@ impl BridgeConfig {
         for listener in &listeners {
             let remote = !listener.address.ip().is_loopback();
             if remote && !listener.tls {
-                bail!(
-                    "plain listener on {} must use loopback; use TLS or put a TLS proxy in front of a loopback listener",
-                    listener.address
-                );
+                if !cli.plain_lan {
+                    bail!(
+                        "plain listener on {} must use loopback; use TLS, put a TLS proxy in front of a loopback listener, or pass --plain-lan with --allow on your own network",
+                        listener.address
+                    );
+                }
+                if !is_lan(listener.address.ip()) {
+                    bail!(
+                        "--plain-lan is for private network addresses; {} is a public one, use TLS there",
+                        listener.address
+                    );
+                }
+                // A password would cross the network in the clear, so the address list decides.
+                if cli.allow.is_empty() {
+                    bail!(
+                        "--plain-lan needs --allow with your miners' addresses, e.g. --allow 192.168.1.0/24"
+                    );
+                }
             }
             if remote && password.is_none() && cli.allow.is_empty() && !cli.public {
                 bail!(
@@ -146,6 +163,11 @@ impl BridgeConfig {
         }
         Ok(Self {
             node: http_origin(cli.node.as_deref().unwrap_or("127.0.0.1"), ports.mining),
+            backup_nodes: cli
+                .backup_node
+                .iter()
+                .map(|node| http_origin(node, ports.mining))
+                .collect(),
             chain_id: cli.chain_id,
             listeners,
             tls_v1,
@@ -156,6 +178,7 @@ impl BridgeConfig {
             max_clients: cli.max_clients,
             max_clients_per_ip: cli.max_clients_per_ip,
             tag: cli.tag.clone(),
+            block_dir: cli.block_dir.clone(),
             tenq_prefetch: !cli.no_tenq_prefetch,
             tenq_mode: match cli.tenq_mode {
                 TenQExecution::Full => TenQMode::Full,
@@ -191,6 +214,17 @@ impl BridgeConfig {
             _ if listener.web => Transport::Web(self.web_origins.clone()),
             Some(acceptor) => Transport::Tls(acceptor),
             None => Transport::Plain,
+        }
+    }
+}
+
+/// A private, link-local or unspecified address: reachable from the own network only, or bound to
+/// every interface with --allow deciding who gets in.
+fn is_lan(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_link_local() || ip.is_unspecified(),
+        std::net::IpAddr::V6(ip) => {
+            ip.is_unique_local() || ip.is_unicast_link_local() || ip.is_unspecified()
         }
     }
 }

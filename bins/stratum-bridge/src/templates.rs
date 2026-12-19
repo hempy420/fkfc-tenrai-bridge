@@ -1,4 +1,7 @@
-use crate::jobs::{Job, SharedTenQContext};
+use crate::{
+    jobs::{Job, SharedTenQContext},
+    nodes::Nodes,
+};
 use anyhow::{Context, Result};
 use std::{
     collections::VecDeque,
@@ -29,7 +32,8 @@ const HEIGHT_REFRESH: Duration = Duration::from_secs(5);
 const NODE_RETRY: Duration = Duration::from_secs(1);
 
 pub(crate) struct TemplateSource {
-    pub(crate) node: NodeClient,
+    /// Work comes from the node in use.
+    pub(crate) nodes: Arc<Nodes>,
     pub(crate) chain: NodeChain,
     pub(crate) tenq_mode: TenQMode,
     pub(crate) tenq_prefetch: bool,
@@ -87,7 +91,7 @@ impl TemplateAllocator {
             registration_height: Arc::clone(&registration_height),
             status,
         });
-        start_height_tracker(source.node.clone(), Arc::clone(&registration_height));
+        start_height_tracker(Arc::clone(&source.nodes), Arc::clone(&registration_height));
         let worker = tokio::spawn(run(
             source,
             template_payout,
@@ -202,7 +206,7 @@ async fn run(
                     }
                     Err(error) => {
                         retry_at = Some(TokioInstant::now() + NODE_RETRY);
-                        if failed(&source.node, &mut outage, &error).await {
+                        if failed(source.nodes.current(), &mut outage, &error).await {
                             *latest.write().await = None;
                         }
                         let _ = request.reply.send(Err(format!("{error:#}")));
@@ -326,12 +330,14 @@ async fn issue_template(
 ) -> Result<Job> {
     let template = if empty {
         source
-            .node
+            .nodes
+            .current()
             .empty_mining_template(&source.chain, template_payout, "")
             .await?
     } else {
         source
-            .node
+            .nodes
+            .current()
             .mining_template(&source.chain, template_payout, "")
             .await?
     };
@@ -354,9 +360,13 @@ fn prepare_job(
     Ok(Job::new(template, hasher, network))
 }
 
-fn start_height_tracker(node: NodeClient, height: Arc<AtomicU64>) {
+fn start_height_tracker(nodes: Arc<Nodes>, height: Arc<AtomicU64>) {
     let (updates, mut refreshes) = mpsc::channel(1);
-    tokio::spawn(watch_cuts(node.url().clone(), updates));
+    // Every node's cut events wake the tracker; the height itself is asked of the node in use.
+    for node in nodes.all() {
+        tokio::spawn(watch_cuts(node.url().clone(), updates.clone()));
+    }
+    drop(updates);
     tokio::spawn(async move {
         let mut fallback = interval(HEIGHT_REFRESH);
         fallback.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -369,7 +379,7 @@ fn start_height_tracker(node: NodeClient, height: Arc<AtomicU64>) {
                 }
                 _ = fallback.tick() => {}
             }
-            match node.info().await {
+            match nodes.current().info().await {
                 Ok(info) => {
                     height.fetch_max(info.finalized.height.saturating_add(1), Ordering::AcqRel);
                 }

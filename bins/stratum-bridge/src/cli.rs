@@ -43,6 +43,13 @@ pub struct Cli {
         help = "Mining control of the node, or its URL [default: 127.0.0.1 on the network's port]"
     )]
     pub node: Option<String>,
+    #[arg(
+        long,
+        value_name = "HOST[:PORT]",
+        value_delimiter = ',',
+        help = "Mining control of a backup node, or its URL, repeatable: used in this order while the main node is down or not synced"
+    )]
+    pub backup_node: Vec<String>,
     #[arg(long, value_name = "HEX", value_parser = Hash384::from_hex, help = "Refuse a node that serves another chain")]
     pub chain_id: Option<Hash384>,
     #[arg(
@@ -54,6 +61,11 @@ pub struct Cli {
         help = "Plain V1 listener for this machine, repeatable [default: 127.0.0.1 on the network's stratum port]"
     )]
     pub listen: Vec<String>,
+    #[arg(
+        long,
+        help = "Let --listen take a private LAN address, for miners without TLS on your own network; needs --allow"
+    )]
+    pub plain_lan: bool,
     #[arg(
         long,
         value_name = "IP[:PORT]",
@@ -127,6 +139,17 @@ pub struct Cli {
         help = "Write this tag, e.g. a pool name, instead of each miner's own"
     )]
     pub tag: Option<String>,
+    #[arg(
+        long,
+        value_name = "DIR",
+        help = "Save every block the node refuses in this folder, with the node's reason, for inspection"
+    )]
+    pub block_dir: Option<PathBuf>,
+    #[arg(
+        long,
+        help = "Check the node, a template and the settings, say what was found and exit"
+    )]
+    pub check: bool,
     #[arg(long, value_enum, default_value_t = TenQExecution::Full)]
     pub tenq_mode: TenQExecution,
     #[arg(
